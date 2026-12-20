@@ -1,0 +1,14 @@
+**/target/
+**/evidence/
+*.log
+*.pdb
+*.exe
+*.previous
+*.partial
+*.brush
+*.brushset
+*.psd
+*.pwg
+!engine/tests/workflow-v1.pwg
+workspace-v1.json
+.env*

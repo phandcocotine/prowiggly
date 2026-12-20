@@ -1,0 +1,35 @@
+name: Windows
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}\target
+      PROWIGGLY_PREFS: ${{ github.workspace }}\target\ci.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Locate Windows SDK
+        shell: pwsh
+        run: |
+          $rc = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\rc.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$rc) { throw 'Windows SDK required' }
+          "RC_PATH=$($rc.FullName)" >> $env:GITHUB_ENV
+      - name: Set up independent test decoder
+        run: |
+          if (!(Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
+      - run: cargo test --release --locked --manifest-path engine/Cargo.toml --tests
+      - run: cargo test --release --locked --manifest-path native/Cargo.toml -- --test-threads=1
+      - run: cargo rustc --release --locked --manifest-path native/Cargo.toml --bin ProWiggly -- -C target-feature=+crt-static -C strip=symbols
+      - name: Assemble portable build
+        run: |
+          New-Item -ItemType Directory package
+          Copy-Item target/release/ProWiggly.exe,README.md,LICENSE,THIRD-PARTY-NOTICES.txt package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProWiggly-Windows-x64
+          path: package/
