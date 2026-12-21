@@ -53,6 +53,8 @@ fn capture(d: &Document) -> Result<Shot, String> {
 
 fn cache(path: &Path) -> Result<PathBuf, String> {
     let name = std::path::absolute(path).map_err(|e| e.to_string())?;
+    #[cfg(target_os="ios")]
+    let name=name.strip_prefix(crate::ipad::root()).unwrap_or(&name);
     let id = Sha256::digest(name.to_string_lossy().as_bytes());
     Ok(crate::desktop::home()
         .join("Timelapses")

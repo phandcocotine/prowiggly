@@ -143,3 +143,25 @@ pub fn pending() -> bool {
 pub fn clear() {
     begin("")
 }
+
+pub fn keep_artwork(path: &Path) -> Result<PathBuf, String> {
+    use std::io::Write;
+    let name = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or("Missing filename")?;
+    let data = crate::files::read_bytes(path)?;
+    crate::files::decode(&data)?;
+    let local = documents().join(name);
+    if local.exists() && crate::files::read_bytes(&local).is_ok_and(|v| v == data) {
+        return Ok(local);
+    }
+    let target = destination(name, "pwg");
+    let mut file = std::fs::File::create_new(&target).map_err(|e| e.to_string())?;
+    if let Err(e) = file.write_all(&data).and_then(|_| file.sync_all()) {
+        drop(file);
+        let _ = std::fs::remove_file(&target);
+        return Err(e.to_string());
+    }
+    Ok(target)
+}

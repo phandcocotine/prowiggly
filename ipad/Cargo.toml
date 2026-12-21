@@ -64,4 +64,10 @@ version="=0.10.9"
 
 [profile.dev]
 debug = 0
+opt-level = 0
+
+[profile.dev.package.prowiggly-ipad]
+opt-level = 1
+
+[profile.dev.package.prowiggly-engine]
 opt-level = 1

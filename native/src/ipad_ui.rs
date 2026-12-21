@@ -31,6 +31,14 @@ impl App {
                             .unwrap_or_default()
                     }
                 }
+                "open" if ext(&path) == "pwg" => {
+                    // The Files picker returns an ephemeral copy. Reuse the local original
+                    // only if its bytes still match. Otherwise keep a separate, named copy.
+                    match ipad::keep_artwork(&path) {
+                        Ok(local) => self.request_change(Intent::Open(local)),
+                        Err(error) => self.file_error(error),
+                    }
+                }
                 "icc" => {
                     if let Err(e) = self.color.set_printer(&path) {
                         self.file_error(e)

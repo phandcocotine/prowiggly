@@ -30,6 +30,7 @@ pub fn intent_picker(ui: &mut egui::Ui, v: &mut usize) {
             });
     });
 }
+#[cfg(windows)]
 pub fn read_profile(path: &Path) -> Result<ColorProfile, String> {
     if !path.is_file() || path.metadata().map_err(|e| e.to_string())?.len() > 16 << 20 {
         return Err("Select a local ICC profile up to 16 MiB".into());

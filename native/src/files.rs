@@ -15,7 +15,7 @@ fn sidecar(path: &Path, suffix: &str) -> PathBuf {
     name.push(suffix);
     PathBuf::from(name)
 }
-fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
+pub(crate) fn read_bytes(path: &Path) -> Result<Vec<u8>, String> {
     let file = fs::File::open(path).map_err(|e| e.to_string())?;
     if file.metadata().map_err(|e| e.to_string())?.len() > LIMIT {
         return Err("Checkpoint file too large".into());
@@ -55,7 +55,7 @@ fn checksum(bytes: &[u8]) -> u32 {
         (h ^ u32::from(b)).wrapping_mul(16777619)
     })
 }
-fn decode(bytes: &[u8]) -> Result<(Document, Sheet), String> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<(Document, Sheet), String> {
     if !bytes.starts_with(b"PWG6") {
         if bytes.starts_with(b"PWG")
             && !matches!(

@@ -422,7 +422,16 @@ fn finish_stage(from: &Path, to: &Path) -> Result<()> {
     }
     Ok(())
 }
-#[cfg(not(windows))]
+#[cfg(target_os="ios")]
+fn finish_stage(from:&Path,to:&Path)->Result<()>{
+    use std::ffi::{c_char,CString};
+    // Atomic, exclusive publish on APFS, including PNG sequence directories.
+    unsafe extern "C"{fn renamex_np(old:*const c_char,new:*const c_char,flags:u32)->i32;}
+    let old=CString::new(from.as_os_str().as_encoded_bytes()).map_err(err)?;
+    let new=CString::new(to.as_os_str().as_encoded_bytes()).map_err(err)?;
+    if unsafe{renamex_np(old.as_ptr(),new.as_ptr(),4)}==0 {Ok(())}else{Err(std::io::Error::last_os_error().to_string())}
+}
+#[cfg(not(any(windows,target_os="ios")))]
 fn finish_stage(from: &Path, to: &Path) -> Result<()> {
     fs::rename(from, to).map_err(err)
 }

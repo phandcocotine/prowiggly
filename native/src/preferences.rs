@@ -1181,6 +1181,8 @@ impl App {
             &[
                 "pen", "line", "arrow", "distance", "angle", "rub", "measure", "annotate",
             ]
+        } else if cfg!(target_os="ios") && ui.available_width()>=650. {
+            &["toolbox","library","load","brush","erase","brushes","wig","smaller","bigger","less","more","quick","sample","color"]
         } else if ui.available_width() < 560. {
             &[
                 "library", "brush", "erase", "brushes", "smaller", "bigger", "sample", "color",
@@ -1212,6 +1214,7 @@ impl App {
             "erase" => self.erase,
             "sample" => self.ws.pick,
             "live" => self.live_wiggle,
+            "wig" => self.animated_brush,
             "timeline" => self.ws.timeline,
             "annotate" => self.notes.active,
             "brush" => !self.erase && !self.ws.pick,
@@ -1240,6 +1243,8 @@ impl App {
             "less" => "Alpha −",
             "more" => "Alpha +",
             "live" => "Live",
+            "toolbox" => "Tools",
+            "wig" => "Wiggle",
             "fit" => "Fit",
             "annotate" => "Note",
             "load" => "Set",

@@ -47,6 +47,16 @@ impl Locations {
         data.canvas.dpi = data.canvas.dpi.clamp(1, 65535);
         data.canvas.paper = data.canvas.paper.min(3);
         data.recent.truncate(32);
+        #[cfg(target_os="ios")]
+        {
+            // iOS can relocate the sandbox on upgrade. Keep local document names stable.
+            let dir=crate::ipad::documents();
+            for path in &mut data.recent {
+                if let Some(name)=path.file_name(){*path=dir.join(name)}
+            }
+            data.artwork=dir.clone();
+            data.output=dir;
+        }
         data
     }
     fn store(&self, root: &Path) {

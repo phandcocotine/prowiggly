@@ -60,6 +60,13 @@ bool pw_suspended(void){bool b=interrupted;interrupted=false;return b;}
 @end
 static Files *files;
 static UIViewController *presenter(void) {
+    if(!editor) {
+        for(UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+            if([scene isKindOfClass:UIWindowScene.class]){
+                for(UIWindow *w in ((UIWindowScene *)scene).windows) if(w.isKeyWindow && w.rootViewController)editor=w;
+            }
+        }
+    }
     UIViewController *vc=editor.rootViewController;
     while(vc.presentedViewController) vc=vc.presentedViewController;
     return vc;

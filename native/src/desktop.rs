@@ -1,7 +1,9 @@
 use std::{
     io::Write,
-    path::{Path, PathBuf},
+    path::PathBuf,
 };
+#[cfg(not(target_os="ios"))]
+use std::path::Path;
 #[cfg(windows)]
 use windows_sys::Win32::UI::{
     Controls::Dialogs::*, Input::KeyboardAndMouse::GetActiveWindow, WindowsAndMessaging::*,
@@ -39,6 +41,7 @@ pub fn log(msg: &str) {
         );
     }
 }
+#[cfg(windows)]
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }

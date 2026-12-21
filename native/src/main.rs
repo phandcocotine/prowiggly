@@ -1135,6 +1135,8 @@ fn main() {
 fn launch() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os="ios")]
     let mut args = std::iter::empty::<String>();
+    #[cfg(target_os="ios")]
+    desktop::log("Starting iPad workspace");
     #[cfg(not(target_os="ios"))]
     let mut args = std::env::args().skip(1);
     let mut backend = if cfg!(target_os="ios"){"metal"}else{"dx12"}.to_owned();
