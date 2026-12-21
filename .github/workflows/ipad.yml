@@ -69,9 +69,9 @@ jobs:
           xcrun xcresulttool export attachments --path test.xcresult --output-path evidence/screens || true
           if [ -d evidence/screens ]; then find evidence/screens -name '*.mp4' -exec mv {} . \; ; fi
           if [ -f ProWiggly-iPad-Simulator.zip ]; then
-            SIMCTL_CHILD_PROWIGGLY_METAL=1 xcrun simctl launch --terminate-running-process --stderr="$PWD/evidence/metal.txt" "$DEVICE" com.phandcocotine.prowiggly || true
+            SIMCTL_CHILD_PROWIGGLY_CPU=1 xcrun simctl launch --terminate-running-process --stderr="$PWD/evidence/software.txt" "$DEVICE" com.phandcocotine.prowiggly || true
             sleep 6
-            xcrun simctl io "$DEVICE" screenshot evidence/metal.png || true
+            xcrun simctl io "$DEVICE" screenshot evidence/software.png || true
           else
             xcrun simctl terminate "$DEVICE" com.phandcocotine.prowiggly || true
             export SIMCTL_CHILD_RUST_BACKTRACE=1

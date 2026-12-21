@@ -17,19 +17,45 @@ use winit::{
 unsafe extern "C" {
     fn pw_has_metal() -> bool;
     fn pw_safe_area(top_bottom: *mut f32);
+    fn pw_layout_metal() -> bool;
     fn pw_present(view: *mut std::ffi::c_void, pixels: *const u8, w: u32, h: u32);
 }
 pub fn metal_available() -> bool {
     unsafe { pw_has_metal() }
 }
-pub fn safe_area(ctx: &egui::Context, input: &mut egui::RawInput) {
+pub fn safe_area(ctx: &egui::Context, input: &mut egui::RawInput, metal: bool) {
     // Winit supplies the entire screen and absolute UIKit touch coordinates.
     // Keep them aligned, but place controls inside the safe region on rotation.
     let mut insets = [0.; 2];
     unsafe { pw_safe_area(insets.as_mut_ptr()) }
     if let Some(rect) = input.screen_rect.as_mut() {
-        rect.min.y += insets[0] / ctx.zoom_factor();
-        rect.max.y -= insets[1] / ctx.zoom_factor();
+        let top = insets[0] / ctx.zoom_factor();
+        let bottom = insets[1] / ctx.zoom_factor();
+        if !metal {
+            rect.min.y += top;
+            rect.max.y -= bottom;
+            return;
+        }
+        // Metal renders in the safe area's own coordinates. UIKit reports
+        // contacts in window coordinates, including Pencil and multi-touch.
+        let ratio = (rect.height() - top - bottom) / rect.height().max(1.);
+        let fitted = unsafe { pw_layout_metal() };
+        if fitted {
+            rect.max.y -= top + bottom;
+        } else {
+            rect.min.y += top * ratio;
+            rect.max.y = (rect.max.y - bottom) * ratio;
+        }
+        for event in &mut input.events {
+            match event {
+                Event::PointerMoved(pos)
+                | Event::PointerButton { pos, .. }
+                | Event::Touch { pos, .. } => {
+                    pos.y = if fitted { pos.y - top } else { pos.y * ratio };
+                }
+                _ => (),
+            }
+        }
     }
 }
 struct Log;
@@ -140,7 +166,7 @@ impl Workspace {
             &self.window,
             false,
         );
-        safe_area(&self.ctx, &mut input);
+        safe_area(&self.ctx, &mut input, false);
         self.app.keys_input(&self.ctx, &mut input);
         let mut out = self.ctx.run_ui(input, |ui| self.app.paint_workspace(ui));
         self.input

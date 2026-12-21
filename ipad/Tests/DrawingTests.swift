@@ -3,6 +3,7 @@ final class DrawingTests: XCTestCase {
     func testPainting() throws {
         let app = XCUIApplication()
         continueAfterFailure = false
+        app.launchEnvironment["PROWIGGLY_METAL"]="1"
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 45))
         XCUIDevice.shared.orientation = .landscapeLeft

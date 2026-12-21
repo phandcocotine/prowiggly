@@ -2,6 +2,7 @@
 #import <UIKit/UIGestureRecognizerSubclass.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <AVFoundation/AVFoundation.h>
+#import <QuartzCore/QuartzCore.h>
 
 extern void pw_start(void);
 extern void pw_selected(const char *, bool, bool);
@@ -48,6 +49,23 @@ void pw_safe_area(float *pair) {
     UIEdgeInsets safe = editor.safeAreaInsets;
     pair[0] = safe.top;
     pair[1] = safe.bottom;
+}
+// wgpu sizes its drawable to winit's inner size, but the parent UIView spans
+// the whole screen. Keep the Metal layer at native aspect ratio after rotation.
+bool pw_layout_metal(void) {
+    UIView *host=editor.rootViewController.view;
+    for (CALayer *layer in host.layer.sublayers) {
+        if (![layer isKindOfClass:CAMetalLayer.class]) continue;
+        CGRect target=UIEdgeInsetsInsetRect(host.bounds,editor.safeAreaInsets);
+        if (!CGRectEqualToRect(layer.frame,target)) {
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            layer.frame=target;
+            [CATransaction commit];
+        }
+        return true;
+    }
+    return false;
 }
 bool pw_suspended(void){bool b=interrupted;interrupted=false;return b;}
 

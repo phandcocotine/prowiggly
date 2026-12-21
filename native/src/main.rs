@@ -1066,7 +1066,7 @@ impl App {
 impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
         #[cfg(target_os = "ios")]
-        ipad_host::safe_area(ctx, input);
+        ipad_host::safe_area(ctx, input, true);
         self.keys_input(ctx, input);
     }
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
