@@ -148,6 +148,8 @@ impl Drop for Recovery {
 }
 #[derive(Default)]
 pub(super) struct Desk {
+    #[cfg(target_os="ios")]
+    ipad_after:Option<Intent>,
     gallery: Gallery,
     root: PathBuf,
     locations: Locations,
@@ -255,6 +257,12 @@ impl App {
             self.status = "Saving…".into();
             return;
         }
+        #[cfg(target_os="ios")]
+        if as_new || self.saved.is_none(){
+            self.desk.ipad_after=after;
+            crate::ipad::name_artwork(&self.artwork_name());
+            return;
+        }
         let choice = if as_new || self.saved.is_none() {
             self.choose_art(true)
         } else {
@@ -323,7 +331,7 @@ impl App {
                     self.status = if self.modified() {
                         "Earlier revision saved · newer edits remain"
                     } else {
-                        "Artwork saved"
+                        if cfg!(target_os="ios"){"Saved in Files · On My iPad · ProWiggly"}else{"Artwork saved"}
                     }
                     .into();
                     if note.contains("time-lapse") {
@@ -1036,7 +1044,7 @@ impl App {
                 d.destination = None;
             }
             if ui
-                .selectable_label(d.destination.is_some(), "Save to…")
+                .selectable_label(d.destination.is_some(), if cfg!(target_os="ios"){"Save on My iPad"}else{"Save to…"})
                 .clicked()
             {
                 match desktop::choose(

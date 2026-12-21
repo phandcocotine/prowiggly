@@ -117,6 +117,8 @@ impl BrushEditor {
         self.draft != self.initial || self.global != self.initial_global
     }
     fn image(&mut self, grain: bool) -> Result<(), String> {
+        #[cfg(target_os="ios")]
+        crate::ipad::purpose(if grain{"grain"}else{"tip"});
         let Some(path) = desktop::choose(Picker::Image, Path::new(""), "")? else {
             return Ok(());
         };

@@ -37,10 +37,14 @@ pub fn read_profile(path: &Path) -> Result<ColorProfile, String> {
     ColorProfile::new_from_slice(&std::fs::read(path).map_err(|e| e.to_string())?)
         .map_err(|e| format!("Invalid profile · {e}"))
 }
+#[cfg(windows)]
 #[link(name = "gdi32")]
 unsafe extern "system" {
     fn GetICMProfileW(dc: *mut std::ffi::c_void, n: *mut u32, out: *mut u16) -> i32;
 }
+#[cfg(target_os="ios")]
+fn monitor()->Option<(ColorProfile,String)>{None}
+#[cfg(windows)]
 fn monitor() -> Option<(ColorProfile, String)> {
     use windows_sys::Win32::Graphics::Gdi::*;
     let mut buf = [0u16; 1024];

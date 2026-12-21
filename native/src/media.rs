@@ -1,7 +1,7 @@
 //! Snapshot-only media I/O. No annotation data or presentation textures enter this module.
-#[cfg(any(test, not(windows)))]
+#[cfg(any(test,not(any(windows,target_os="ios"))))]
 use std::process::Command;
-#[cfg(not(windows))]
+#[cfg(not(any(windows,target_os="ios")))]
 use std::process::Stdio;
 #[cfg(windows)]
 #[path = "video.rs"]
@@ -718,7 +718,32 @@ fn animated_webp(
 }
 #[cfg(windows)]
 use video::mp4;
-#[cfg(not(windows))]
+#[cfg(target_os="ios")]
+fn mp4(path:&Path,quality:u8,p:Plan,mut frame:impl FnMut(u32)->Result<Vec<u8>>)->Result<()>{
+    use std::ffi::{CString,c_char,c_void};
+    unsafe extern "C"{
+        fn pw_movie(path:*const c_char,w:u32,h:u32,fps:u32,q:u8)->*mut c_void;
+        fn pw_append(movie:*mut c_void,index:u32,rgba:*const u8)->bool;
+        fn pw_finish(movie:*mut c_void,cancel:bool)->bool;
+    }
+    let name=CString::new(path.as_os_str().as_encoded_bytes()).map_err(err)?;
+    let movie=unsafe{pw_movie(name.as_ptr(),p.w,p.h,p.fps,quality)};
+    if movie.is_null(){return Err("Unable to start iPad video export".into())}
+    let result=(||->Result<()>{
+        for i in 0..p.frames{
+            let bytes=frame(i)?;
+            if bytes.len()!=(p.w*p.h*4) as usize || !unsafe{pw_append(movie,i,bytes.as_ptr())}{
+                return Err("iPad video encoding failed".into())
+            }
+        }
+        Ok(())
+    })();
+    let done=unsafe{pw_finish(movie,result.is_err())};
+    result?;
+    if !done{return Err("Could not finish the iPad movie".into())}
+    Ok(())
+}
+#[cfg(not(any(windows,target_os="ios")))]
 fn mp4(
     path: &Path,
     quality: u8,

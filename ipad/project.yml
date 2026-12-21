@@ -1,0 +1,56 @@
+name: ProWiggly
+options:
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    TARGETED_DEVICE_FAMILY: "2"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+    SUPPORTS_MACCATALYST: NO
+    SWIFT_VERSION: "5.0"
+    CLANG_ENABLE_OBJC_ARC: YES
+    GENERATE_INFOPLIST_FILE: YES
+    MARKETING_VERSION: 0.1.0
+    CURRENT_PROJECT_VERSION: 1
+targets:
+  ProWiggly:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - path: ../LICENSE
+        buildPhase: resources
+      - path: ../THIRD-PARTY-NOTICES.txt
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.phandcocotine.prowiggly
+        INFOPLIST_KEY_UIFileSharingEnabled: YES
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIStatusBarHidden: YES
+        INFOPLIST_KEY_UIRequiresFullScreen: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        OTHER_LDFLAGS: "$(inherited) -L$(BUILT_PRODUCTS_DIR) -lprowiggly_ipad -lc++ -liconv -lz -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics -framework CoreVideo -framework CoreMedia -framework AVFoundation -framework UniformTypeIdentifiers -framework Security -framework SystemConfiguration -framework GameController -framework UIKit"
+    preBuildScripts:
+      - name: Build painting workspace
+        script: bash "$SRCROOT/rust.sh"
+        basedOnDependencyAnalysis: false
+  DrawingTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: ProWiggly
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.phandcocotine.prowiggly.drawingtests
+        TEST_TARGET_NAME: ProWiggly
+schemes:
+  ProWiggly:
+    build:
+      targets:
+        ProWiggly: all
+    test:
+      targets:
+        - DrawingTests

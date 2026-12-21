@@ -41,7 +41,9 @@ fn pen_pointer(id: u64) -> bool {
         let mut data = POINTER_PEN_INFO::default();
         return unsafe { GetPointerPenInfo(id as u32, &mut data) } != 0;
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os="ios")]
+    { crate::ipad::is_pen(id) }
+    #[cfg(not(any(target_os="ios",windows)))]
     {
         let _ = id;
         false

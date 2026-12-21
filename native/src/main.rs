@@ -3,6 +3,8 @@
     windows_subsystem = "windows"
 )]
 mod desktop;
+#[cfg(target_os="ios")]
+mod ipad;
 macro_rules! eprintln {
     ($($arg:tt)*) => {{
         std::eprintln!($($arg)*);
@@ -13,6 +15,7 @@ mod annotations;
 mod background;
 mod color;
 mod files;
+#[cfg_attr(target_os="ios",path="ipad_text.rs")]
 mod lettering;
 mod media;
 mod present;
@@ -1072,6 +1075,8 @@ impl eframe::App for App {
             }
             self.completed(complete.id, complete.result);
         }
+        #[cfg(target_os="ios")]
+        self.ipad_tick(&ctx);
         self.desktop_tick(&ctx);
         if self.io.pending() > 0 {
             ctx.request_repaint_after(Duration::from_millis(16));
@@ -1115,6 +1120,11 @@ impl eframe::App for App {
         self.record_edits(&ctx);
     }
 }
+#[cfg(target_os="ios")]
+#[unsafe(no_mangle)]
+pub extern "C" fn pw_start(){
+    main();
+}
 fn main() {
     desktop::startup();
     if let Err(e) = launch() {
@@ -1123,10 +1133,16 @@ fn main() {
     }
 }
 fn launch() -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(target_os="ios")]
+    let mut args = std::iter::empty::<String>();
+    #[cfg(not(target_os="ios"))]
     let mut args = std::env::args().skip(1);
-    let mut backend = "dx12".to_owned();
+    let mut backend = if cfg!(target_os="ios"){"metal"}else{"dx12"}.to_owned();
     let mut open = false;
     let mut metrics_path = None;
+    #[cfg(target_os="ios")]
+    let mut location = ipad::documents().join("Untitled.pwg");
+    #[cfg(not(target_os="ios"))]
     let mut location = std::env::current_exe()?.with_file_name("artwork.pwg");
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -1159,7 +1175,7 @@ fn launch() -> Result<(), Box<dyn std::error::Error>> {
             arg => return Err(format!("Unrecognized argument: {arg}").into()),
         }
     }
-    if !matches!(backend.as_str(), "vulkan" | "dx12" | "cpu") {
+    if !matches!(backend.as_str(), "vulkan" | "dx12" | "cpu") && !cfg!(target_os="ios") {
         return Err("Choose vulkan, dx12, or cpu".into());
     }
     let mut options = eframe::NativeOptions {
@@ -1170,13 +1186,20 @@ fn launch() -> Result<(), Box<dyn std::error::Error>> {
             .with_min_inner_size([930., 600.]),
         ..Default::default()
     };
+    #[cfg(target_os="ios")]
+    {
+        options.viewport=egui::ViewportBuilder::default();
+        options.renderer=eframe::Renderer::Wgpu;
+        options.wgpu_options.surface=eframe::egui_wgpu::SurfaceConfig::LOW_LATENCY;
+    }
     let backend_bits = match backend.as_str() {
         "dx12" => Some(wgpu::Backends::DX12),
         "vulkan" => Some(wgpu::Backends::VULKAN),
         _ => None,
     };
     let mut fallback = None;
-    options.renderer = eframe::Renderer::Glow;
+    #[cfg(not(target_os="ios"))]
+    { options.renderer = eframe::Renderer::Glow; }
     if let Some(bits) = backend_bits {
         match pollster::block_on(present::setup(bits)) {
             Ok(setup) => {

@@ -62,6 +62,8 @@ impl App {
             .with_extension(o.kind.ext())
             .to_string_lossy()
             .into_owned();
+        #[cfg(target_os="ios")]
+        { p.dest=crate::ipad::destination(&p.dest,o.kind.ext()).to_string_lossy().into_owned(); }
         p.opt = Some(o);
         p.preview = None;
         p.proof = None;

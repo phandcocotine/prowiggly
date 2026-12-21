@@ -7,6 +7,9 @@ use windows_sys::Win32::UI::{
     Controls::Dialogs::*, Input::KeyboardAndMouse::GetActiveWindow, WindowsAndMessaging::*,
 };
 
+#[cfg(target_os="ios")]
+pub fn home()->PathBuf{crate::ipad::root().join("Library/Application Support/ProWiggly")}
+#[cfg(not(target_os="ios"))]
 pub fn home() -> PathBuf {
     if let Some(p) = std::env::var_os("PROWIGGLY_PREFS") {
         return PathBuf::from(p).with_extension("desktop");
@@ -83,6 +86,8 @@ pub fn icon() -> eframe::egui::IconData {
         rgba: image.into_raw(),
     }
 }
+#[cfg(target_os="ios")]
+pub use crate::ipad::{choose,brush_files};
 pub enum Picker {
     Psd,
     Svg,
@@ -202,7 +207,7 @@ pub fn choose(kind: Picker, dir: &Path, name: &str) -> Result<Option<PathBuf>, S
         String::from_utf16(&file[..n]).map_err(|_| "Invalid path")?,
     )))
 }
-#[cfg(not(windows))]
+#[cfg(not(any(windows,target_os="ios")))]
 pub fn choose(_: Picker, _: &Path, _: &str) -> Result<Option<PathBuf>, String> {
     Err("Windows file picker unavailable".into())
 }
@@ -243,7 +248,7 @@ pub fn brush_files() -> Result<Vec<PathBuf>, String> {
     let files: Vec<_> = paths.map(|p| base.join(p)).collect();
     Ok(if files.is_empty() { vec![base] } else { files })
 }
-#[cfg(not(windows))]
+#[cfg(not(any(windows,target_os="ios")))]
 pub fn brush_files() -> Result<Vec<PathBuf>, String> {
     Err("Windows picker unavailable".into())
 }

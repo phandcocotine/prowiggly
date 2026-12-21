@@ -619,6 +619,10 @@ impl SensorFrame {
                             }
                         }
                     }
+                    #[cfg(target_os="ios")]
+                    if let Some((p,t))=crate::ipad::pen_sample(id.0){
+                        force=Some(p);tilt=Some(t);
+                    }
                     Some((*pos, force, tilt))
                 })
                 .collect()

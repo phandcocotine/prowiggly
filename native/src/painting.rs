@@ -761,6 +761,8 @@ impl App {
                 self.status = "Fill reference set".into()
             }
             "reference" => {
+                #[cfg(target_os="ios")]
+                crate::ipad::purpose("reference");
                 if let Some(path) = desktop::choose(Picker::Image, Path::new(""), "")? {
                     let pic = media::load(&path)?;
                     let image = egui::ColorImage::from_rgba_unmultiplied(

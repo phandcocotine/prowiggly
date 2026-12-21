@@ -28,6 +28,8 @@ include!("publish_ui.rs");
 include!("timelapse_ui.rs");
 include!("preferences.rs");
 include!("documents.rs");
+#[cfg(target_os="ios")]
+include!("ipad_ui.rs");
 include!("brush_book.rs");
 include!("exchange.rs");
 include!("procreate.rs");
