@@ -16,10 +16,21 @@ use winit::{
 
 unsafe extern "C" {
     fn pw_has_metal() -> bool;
+    fn pw_safe_area(top_bottom: *mut f32);
     fn pw_present(view: *mut std::ffi::c_void, pixels: *const u8, w: u32, h: u32);
 }
 pub fn metal_available() -> bool {
     unsafe { pw_has_metal() }
+}
+pub fn safe_area(ctx: &egui::Context, input: &mut egui::RawInput) {
+    // Winit supplies the entire screen and absolute UIKit touch coordinates.
+    // Keep them aligned, but place controls inside the safe region on rotation.
+    let mut insets = [0.; 2];
+    unsafe { pw_safe_area(insets.as_mut_ptr()) }
+    if let Some(rect) = input.screen_rect.as_mut() {
+        rect.min.y += insets[0] / ctx.zoom_factor();
+        rect.max.y -= insets[1] / ctx.zoom_factor();
+    }
 }
 struct Log;
 impl log::Log for Log {
@@ -129,6 +140,7 @@ impl Workspace {
             &self.window,
             false,
         );
+        safe_area(&self.ctx, &mut input);
         self.app.keys_input(&self.ctx, &mut input);
         let mut out = self.ctx.run_ui(input, |ui| self.app.paint_workspace(ui));
         self.input
@@ -151,7 +163,7 @@ impl Workspace {
             }
         }
         let density = out.pixels_per_point;
-        let size = self.window.inner_size();
+        let size = self.window.outer_size();
         let w = (size.width as f32 / density).round() as usize;
         let h = (size.height as f32 / density).round() as usize;
         if w == 0 || h == 0 {
@@ -218,9 +230,21 @@ fn triangle(dst: &mut [u8], width: usize, clip: Rect, tex: &ColorImage, [a, b, c
                 continue;
             }
             let uv = a.uv.to_vec2() * t + b.uv.to_vec2() * u + c.uv.to_vec2() * v;
-            let ix = ((uv.x * tw as f32) as usize).min(tw - 1);
-            let iy = ((uv.y * th as f32) as usize).min(th - 1);
-            let src = tex.pixels[iy * tw + ix].to_array();
+            let src = if uv.x == 0. && uv.y == 0. {
+                tex.pixels[0].to_array()
+            } else {
+                // The font atlas has Retina resolution even on the software surface.
+                let tx = (uv.x * tw as f32 - 0.5).clamp(0., (tw - 1) as f32);
+                let ty = (uv.y * th as f32 - 0.5).clamp(0., (th - 1) as f32);
+                let (x0, y0) = (tx as usize, ty as usize);
+                let (x1, y1) = ((x0 + 1).min(tw - 1), (y0 + 1).min(th - 1));
+                let (fx, fy) = (tx.fract(), ty.fract());
+                let row = |j: usize, i: usize| {
+                    tex.pixels[j * tw + x0][i] as f32 * (1. - fx)
+                        + tex.pixels[j * tw + x1][i] as f32 * fx
+                };
+                std::array::from_fn(|i| (row(y0, i) * (1. - fy) + row(y1, i) * fy).round() as u8)
+            };
             let channel = |i: usize| -> u32 {
                 let tint = if ca == cb && ca == cc {
                     ca[i] as u32

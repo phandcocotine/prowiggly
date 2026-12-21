@@ -47,6 +47,7 @@ jobs:
           xcodebuild test -project ProWiggly.xcodeproj -scheme ProWiggly -destination "id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath test.xcresult CODE_SIGNING_ALLOWED=NO 2>&1 | tee evidence/build.log | grep -Ei 'error:|warning:|failed|test case|succeeded|compiling prowiggly|fatal|panic'
           app=$(xcrun simctl get_app_container "$DEVICE" com.phandcocotine.prowiggly data)
           find "$app/Documents" -name '*.pwg' -size +0c | grep pwg
+          find "$app" -name desktop.log -exec cat {} \; | grep -E "Reopened artwork . [1-9][0-9]* recording frames"
           ditto -c -k --keepParent DerivedData/Build/Products/Debug-iphonesimulator/ProWiggly.app ProWiggly-iPad-Simulator.zip
       - name: Save Rust build artifacts
         if: always() && steps.restore.outputs.cache-hit != 'true'
@@ -67,7 +68,11 @@ jobs:
           fi
           xcrun xcresulttool export attachments --path test.xcresult --output-path evidence/screens || true
           if [ -d evidence/screens ]; then find evidence/screens -name '*.mp4' -exec mv {} . \; ; fi
-          if [ ! -f ProWiggly-iPad-Simulator.zip ]; then
+          if [ -f ProWiggly-iPad-Simulator.zip ]; then
+            SIMCTL_CHILD_PROWIGGLY_METAL=1 xcrun simctl launch --terminate-running-process --stderr="$PWD/evidence/metal.txt" "$DEVICE" com.phandcocotine.prowiggly || true
+            sleep 6
+            xcrun simctl io "$DEVICE" screenshot evidence/metal.png || true
+          else
             xcrun simctl terminate "$DEVICE" com.phandcocotine.prowiggly || true
             export SIMCTL_CHILD_RUST_BACKTRACE=1
             xcrun simctl launch --stdout="$PWD/evidence/stdout.txt" --stderr="$PWD/evidence/stderr.txt" "$DEVICE" com.phandcocotine.prowiggly || true

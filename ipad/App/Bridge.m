@@ -44,6 +44,11 @@ bool pw_sample(uint64_t uid,float *out) {
     }
     return false;
 }
+void pw_safe_area(float *pair) {
+    UIEdgeInsets safe = editor.safeAreaInsets;
+    pair[0] = safe.top;
+    pair[1] = safe.bottom;
+}
 bool pw_suspended(void){bool b=interrupted;interrupted=false;return b;}
 
 @interface Files : NSObject <UIDocumentPickerDelegate>

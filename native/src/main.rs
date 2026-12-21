@@ -3,9 +3,9 @@
     windows_subsystem = "windows"
 )]
 mod desktop;
-#[cfg(target_os="ios")]
+#[cfg(target_os = "ios")]
 mod ipad;
-#[cfg(target_os="ios")]
+#[cfg(target_os = "ios")]
 mod ipad_host;
 macro_rules! eprintln {
     ($($arg:tt)*) => {{
@@ -17,7 +17,7 @@ mod annotations;
 mod background;
 mod color;
 mod files;
-#[cfg_attr(target_os="ios",path="ipad_text.rs")]
+#[cfg_attr(target_os = "ios", path = "ipad_text.rs")]
 mod lettering;
 mod media;
 mod present;
@@ -449,6 +449,11 @@ impl App {
         }
         match files::open_recorded(Path::new(&self.path)) {
             Ok((doc, sheet, recovered, reel)) => {
+                #[cfg(target_os = "ios")]
+                desktop::log(&format!(
+                    "Reopened artwork · {} recording frames",
+                    reel.len()
+                ));
                 self.lapse = timelapse::Recorder::open(&doc, reel);
                 self.kit.assist = sheet.guides.clone().unwrap_or_default();
                 self.notes = annotations::Overlay::from_sheet(sheet);
@@ -1060,6 +1065,8 @@ impl App {
 }
 impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &egui::Context, input: &mut egui::RawInput) {
+        #[cfg(target_os = "ios")]
+        ipad_host::safe_area(ctx, input);
         self.keys_input(ctx, input);
     }
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
@@ -1067,7 +1074,7 @@ impl eframe::App for App {
     }
 }
 impl App {
-    fn paint_workspace(&mut self,ui:&mut egui::Ui){
+    fn paint_workspace(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.poll_paint(&ctx);
         for complete in self.io.poll() {
@@ -1082,7 +1089,7 @@ impl App {
             }
             self.completed(complete.id, complete.result);
         }
-        #[cfg(target_os="ios")]
+        #[cfg(target_os = "ios")]
         self.ipad_tick(&ctx);
         self.desktop_tick(&ctx);
         if self.io.pending() > 0 {
@@ -1127,9 +1134,9 @@ impl App {
         self.record_edits(&ctx);
     }
 }
-#[cfg(target_os="ios")]
+#[cfg(target_os = "ios")]
 #[unsafe(no_mangle)]
-pub extern "C" fn pw_start(){
+pub extern "C" fn pw_start() {
     main();
 }
 fn main() {
@@ -1140,26 +1147,31 @@ fn main() {
     }
 }
 fn launch() -> Result<(), Box<dyn std::error::Error>> {
-    #[cfg(target_os="ios")]
+    #[cfg(target_os = "ios")]
     let mut args = std::iter::empty::<String>();
-    #[cfg(target_os="ios")]
+    #[cfg(target_os = "ios")]
     {
         ipad_host::install_log();
-        let metal=ipad_host::metal_available();
+        let metal = ipad_host::metal_available();
         desktop::log(&format!("Metal adapter available: {metal}"));
-        if cfg!(target_abi="sim") || !metal {
+        if !metal || std::env::var_os("PROWIGGLY_METAL").is_none() {
             return ipad_host::run();
         }
         desktop::log("Starting iPad workspace with Metal");
     }
-    #[cfg(not(target_os="ios"))]
+    #[cfg(not(target_os = "ios"))]
     let mut args = std::env::args().skip(1);
-    let mut backend = if cfg!(target_os="ios"){"metal"}else{"dx12"}.to_owned();
+    let mut backend = if cfg!(target_os = "ios") {
+        "metal"
+    } else {
+        "dx12"
+    }
+    .to_owned();
     let mut open = false;
     let mut metrics_path = None;
-    #[cfg(target_os="ios")]
+    #[cfg(target_os = "ios")]
     let mut location = ipad::documents().join("Untitled.pwg");
-    #[cfg(not(target_os="ios"))]
+    #[cfg(not(target_os = "ios"))]
     let mut location = std::env::current_exe()?.with_file_name("artwork.pwg");
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -1192,7 +1204,7 @@ fn launch() -> Result<(), Box<dyn std::error::Error>> {
             arg => return Err(format!("Unrecognized argument: {arg}").into()),
         }
     }
-    if !matches!(backend.as_str(), "vulkan" | "dx12" | "cpu") && !cfg!(target_os="ios") {
+    if !matches!(backend.as_str(), "vulkan" | "dx12" | "cpu") && !cfg!(target_os = "ios") {
         return Err("Choose vulkan, dx12, or cpu".into());
     }
     let mut options = eframe::NativeOptions {
@@ -1203,11 +1215,11 @@ fn launch() -> Result<(), Box<dyn std::error::Error>> {
             .with_min_inner_size([930., 600.]),
         ..Default::default()
     };
-    #[cfg(target_os="ios")]
+    #[cfg(target_os = "ios")]
     {
-        options.viewport=egui::ViewportBuilder::default();
-        options.renderer=eframe::Renderer::Wgpu;
-        options.wgpu_options.surface=eframe::egui_wgpu::SurfaceConfig::LOW_LATENCY;
+        options.viewport = egui::ViewportBuilder::default();
+        options.renderer = eframe::Renderer::Wgpu;
+        options.wgpu_options.surface = eframe::egui_wgpu::SurfaceConfig::LOW_LATENCY;
     }
     let backend_bits = match backend.as_str() {
         "dx12" => Some(wgpu::Backends::DX12),
@@ -1215,8 +1227,10 @@ fn launch() -> Result<(), Box<dyn std::error::Error>> {
         _ => None,
     };
     let mut fallback = None;
-    #[cfg(not(target_os="ios"))]
-    { options.renderer = eframe::Renderer::Glow; }
+    #[cfg(not(target_os = "ios"))]
+    {
+        options.renderer = eframe::Renderer::Glow;
+    }
     if let Some(bits) = backend_bits {
         match pollster::block_on(present::setup(bits)) {
             Ok(setup) => {

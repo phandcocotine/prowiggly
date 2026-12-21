@@ -24,10 +24,10 @@ final class DrawingTests: XCTestCase {
         let w=app.frame.width, h=app.frame.height
         XCTAssertGreaterThan(w,h)
         let x=(w-968)/2+74
-        point(x/w,36/h).tap()
+        point(x/w,55/h).tap()
         sleep(1)
         shot("File")
-        point(x/w,196/h).tap()
+        point(x/w,220/h).tap()
         let alert = app.alerts["Save artwork"]
         XCTAssertTrue(alert.waitForExistence(timeout:8))
         alert.buttons["Save"].tap()
@@ -37,5 +37,19 @@ final class DrawingTests: XCTestCase {
         sleep(2)
         shot("Portrait")
         XCTAssertGreaterThan(app.frame.height,app.frame.width)
+        app.terminate()
+        app.launch()
+        sleep(2)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        point(x/w,55/h).tap()
+        sleep(1)
+        point(x/w,159/h).tap()
+        sleep(2)
+        shot("Gallery")
+        point(0.5-245/w,0.5-140/h).tap()
+        sleep(2)
+        shot("Reopened")
+        XCTAssertEqual(app.state,.runningForeground)
     }
 }
