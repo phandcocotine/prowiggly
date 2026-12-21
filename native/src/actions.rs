@@ -1388,6 +1388,17 @@ const ACTIONS: &[Cmd] = &[
         icon: 3,
     },
     Cmd {
+        id: "timelapse",
+        title: "Time-lapse",
+        group: "Document",
+        detail: "Record, replay or export your painting process",
+        aliases: "timelapse recording history replay video mp4",
+        scope: "all",
+        mode: "press",
+        keys: &[],
+        icon: 9,
+    },
+    Cmd {
         id: "export",
         title: "Export artwork",
         group: "Document",
@@ -2303,6 +2314,7 @@ impl Prefs {
 enum SheetUi {
     Studio,
     Publish,
+    Timelapse,
     Guide,
     Editor,
     Commands,
@@ -2608,6 +2620,11 @@ impl App {
             "wig" => {
                 self.leave_eraser();
                 self.set_animated_brush(!self.animated_brush)
+            }
+            "timelapse" => {
+                self.ws.replay = Replay::default();
+                if self.ws.publish.job.is_none() { self.ws.publish.last.clear() }
+                self.ws.show_sheet(SheetUi::Timelapse);
             }
             "export" => self.open_publish(),
             "rename" | "copylayer" | "dellayer" | "layerup" | "layerdown" | "solo" | "lock"

@@ -14,6 +14,7 @@ const FILE_GROUPS: &[&[(&str, &str)]] = &[
         ("svgopen", "Import SVG…"),
     ],
     &[
+        ("timelapse", "Time-lapse…"),
         ("export", "Export artwork…"),
         ("png", "Export PNG…"),
         ("sequence", "PNG sequence…"),

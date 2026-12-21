@@ -449,6 +449,7 @@ fn recovery_saves_copy_and_skips_running_sessions() {
     b.desk.prompt = true;
     b.recover_art(true);
     assert_eq!(b.doc.layers[0].name, "Recovered");
+    assert_eq!(b.lapse.reel.len(), 1);
     assert!(b.modified() && b.saved.is_none());
     b.request_change(Intent::Exit);
     b.resolve_confirmation(Some(false));
@@ -1182,4 +1183,42 @@ fn clean_eraser_coverage_strength_and_edge() {
         [a.ink.radius, a.ink.opacity, a.ink.spacing],
         [prior.radius, prior.opacity, prior.spacing]
     );
+}
+
+#[test]
+fn timelapse_command_preview_and_pause_leave_artwork_intact() {
+    let mut a = app();
+    let ctx = Context::default();
+    assert!(a.ws.prefs.record_lapse);
+    assert!(FILE_GROUPS.iter().flat_map(|group| group.iter()).any(|(id, _)| *id == "timelapse"));
+    a.run("timelapse", &ctx);
+    assert!(a.ws.ctrl.sheet == Some(SheetUi::Timelapse));
+    let render = |a: &mut App| {
+        let _ = ctx.run_ui(Default::default(), |ui| a.timelapse_ui(ui));
+    };
+    render(&mut a);
+    a.ws.close_sheet();
+    a.doc = Document::new(128, 96);
+    mark(&mut a, false);
+    a.record_edits(&ctx);
+    let id = a.doc.content_id();
+    for _ in 0..200 {
+        a.record_edits(&ctx);
+        if !a.lapse.busy(&a.doc) {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(a.lapse.reel.len(), 1);
+    a.run("timelapse", &ctx);
+    render(&mut a);
+    assert!(a.ws.replay.preview.is_some());
+    assert_eq!(a.doc.content_id(), id);
+    a.ws.prefs.record_lapse = false;
+    a.doc.undo();
+    a.record_edits(&ctx);
+    a.ws.prefs.record_lapse = true;
+    a.record_edits(&ctx);
+    assert!(!a.lapse.busy(&a.doc));
+    assert_eq!(a.lapse.reel.len(), 1);
 }

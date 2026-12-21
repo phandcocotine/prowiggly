@@ -556,7 +556,7 @@ pub fn publish(d: &Document, o: &Options, path: &Path, state: &Progress) -> Resu
             }
             enc.into_inner().map_err(err)?;
         }
-        Mp4 => mp4(&tmp.0, o, plan, write)?,
+        Mp4 => mp4(&tmp.0, o.quality, plan, write)?,
     }
     state.check()?;
     if path.exists() {
@@ -566,6 +566,74 @@ pub fn publish(d: &Document, o: &Options, path: &Path, state: &Progress) -> Resu
     state.current.store(frames, Ordering::Relaxed);
     Ok(format!("Exported {} · {}", o.kind.label(), path.display()))
 }
+pub fn lapse_frames(len: usize, speed: u32) -> u32 {
+    // Each edit holds a whole number of frames. End with a one second hold.
+    (len as u32).saturating_sub(1) * (24 / speed) + 24
+}
+
+pub fn publish_lapse(
+    reel: &crate::timelapse::Reel,
+    speed: u32,
+    path: &Path,
+    state: &Progress,
+) -> Result<String> {
+    use image::imageops;
+    state.check()?;
+    if reel.len() == 0 || !matches!(speed, 4 | 8 | 12 | 24) {
+        return Err("Invalid time-lapse".into());
+    }
+    if path.exists()
+        || !path
+            .extension()
+            .is_some_and(|x| x.eq_ignore_ascii_case("mp4"))
+    {
+        return Err("Choose a new .mp4 filename".into());
+    }
+    let last = reel.decode(reel.len() - 1)?;
+    let w = (last.width().max(128) + 1) & !1;
+    let h = (last.height().max(96) + 1) & !1;
+    let frames = lapse_frames(reel.len(), speed);
+    let plan = Plan {
+        frames,
+        fps: 24,
+        w,
+        h,
+        n: 1,
+        motion: false,
+    };
+    let stage = path.with_extension(format!("{}.partial.mp4", std::process::id()));
+    File::create_new(&stage).map_err(err)?;
+    let tmp = Stage(stage);
+    let mut cached = None;
+    let mut pixels = Vec::new();
+    mp4(&tmp.0, 90, plan, |i| {
+        state.check()?;
+        state.current.store(i, Ordering::Relaxed);
+        let index = ((i * speed / 24) as usize).min(reel.len() - 1);
+        if cached != Some(index) {
+            let img = reel.decode(index)?;
+            let scale = (w as f64 / img.width() as f64).min(h as f64 / img.height() as f64);
+            let width = ((img.width() as f64 * scale).round() as u32).clamp(1, w);
+            let height = ((img.height() as f64 * scale).round() as u32).clamp(1, h);
+            let scaled = imageops::resize(&img, width, height, imageops::FilterType::Triangle);
+            let mut mat = image::RgbImage::from_pixel(w, h, image::Rgb([255; 3]));
+            imageops::replace(
+                &mut mat,
+                &scaled,
+                ((w - width) / 2).into(),
+                ((h - height) / 2).into(),
+            );
+            pixels = image::DynamicImage::ImageRgb8(mat).into_rgba8().into_raw();
+            cached = Some(index)
+        }
+        Ok(pixels.clone())
+    })?;
+    state.check()?;
+    finish_stage(&tmp.0, path)?;
+    state.current.store(frames, Ordering::Relaxed);
+    Ok(format!("Time-lapse exported · {}", path.display()))
+}
+
 fn png_writer(path: &Path, o: &Options, p: Plan) -> Result<png::Writer<File>> {
     let mut info = png::Info::with_size(p.w, p.h);
     info.color_type = png::ColorType::Rgba;
@@ -651,7 +719,12 @@ fn animated_webp(
 #[cfg(windows)]
 use video::mp4;
 #[cfg(not(windows))]
-fn mp4(path: &Path, o: &Options, p: Plan, frame: impl Fn(u32) -> Result<Vec<u8>>) -> Result<()> {
+fn mp4(
+    path: &Path,
+    quality: u8,
+    p: Plan,
+    mut frame: impl FnMut(u32) -> Result<Vec<u8>>,
+) -> Result<()> {
     let mut cmd = Command::new("ffmpeg");
 
     let mut child = cmd
@@ -683,7 +756,7 @@ fn mp4(path: &Path, o: &Options, p: Plan, frame: impl Fn(u32) -> Result<Vec<u8>>
             "-color_trc",
             "iec61966-2-1",
             "-crf",
-            &(38 - 26 * o.quality as u32 / 100).to_string(),
+            &(38 - 26 * quality as u32 / 100).to_string(),
             "-movflags",
             "+faststart",
             "-f",

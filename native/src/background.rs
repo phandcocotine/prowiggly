@@ -32,6 +32,7 @@ pub struct Completion {
 }
 
 struct Job {
+    reel: Option<crate::timelapse::Checkpoint>,
     sheet: Option<crate::annotations::Sheet>,
     id: u64,
     action: Action,
@@ -99,12 +100,23 @@ impl Background {
             &crate::annotations::Sheet::default(),
         )
     }
+    #[cfg(test)]
     pub fn submit_sheet(
         &mut self,
         action: Action,
         document: &Document,
         path: &Path,
         sheet: &crate::annotations::Sheet,
+    ) -> Result<u64, String> {
+        self.submit_recorded(action, document, path, sheet, None)
+    }
+    pub fn submit_recorded(
+        &mut self,
+        action: Action,
+        document: &Document,
+        path: &Path,
+        sheet: &crate::annotations::Sheet,
+        reel: Option<crate::timelapse::Checkpoint>,
     ) -> Result<u64, String> {
         if !path
             .extension()
@@ -121,6 +133,7 @@ impl Background {
             .ok_or("Background job counter exhausted")?;
         let cancelled = Arc::new(AtomicBool::new(false));
         let job = Job {
+            reel,
             sheet: matches!(action, Action::Save).then(|| sheet.clone()),
             id,
             action,
@@ -190,16 +203,14 @@ impl Job {
         };
         check()?;
         match self.action {
-            Action::Save => {
-                files::save_sheet(
-                    &self.path,
-                    &self.snapshot,
-                    self.sheet.as_ref().ok_or("Missing workspace snapshot")?,
-                    0,
-                    check,
-                )?;
-                Ok("Checkpoint saved".into())
-            }
+            Action::Save => files::save_recorded(
+                &self.path,
+                &self.snapshot,
+                self.sheet.as_ref().ok_or("Missing workspace snapshot")?,
+                0,
+                check,
+                self.reel.clone(),
+            ),
             Action::Png { sample } => {
                 let output = self.path.with_extension("png");
                 files::publish_png(&output, &self.snapshot, sample, check)?;

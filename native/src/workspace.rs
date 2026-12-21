@@ -25,6 +25,7 @@ include!("actions.rs");
 include!("touch.rs");
 include!("stack_ui.rs");
 include!("publish_ui.rs");
+include!("timelapse_ui.rs");
 include!("preferences.rs");
 include!("documents.rs");
 include!("brush_book.rs");
@@ -64,6 +65,7 @@ pub(super) struct Loadout {
 pub(super) struct Prefs {
     version: u8,
     pub opt: Options,
+    pub record_lapse: bool,
     theme: usize,
     accent: Option<[u8; 3]>,
     surround: Option<[u8; 3]>,
@@ -97,6 +99,7 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             version: 2,
+            record_lapse: true,
             opt: Default::default(),
             theme: 1,
             accent: None,
@@ -406,6 +409,7 @@ impl Colors {
     }
 }
 pub struct Workspace {
+    replay: Replay,
     stack: StackUi,
     publish: Publication,
     pub ctrl: Controls,
@@ -458,6 +462,7 @@ impl Default for Workspace {
         let prefs = stored.clone().unwrap_or_default();
         let eraser_recipe = round_eraser(prefs.eraser_softness);
         Self {
+            replay: Default::default(),
             ctrl: Controls {
                 canvas: true,
                 previous: [1.; 3],

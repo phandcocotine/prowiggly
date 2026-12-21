@@ -87,12 +87,32 @@ pub fn reopen(path: &Path) -> Result<(Document, bool), String> {
     open_sheet(path).map(|(d, _, r)| (d, r))
 }
 pub fn open_sheet(path: &Path) -> Result<(Document, Sheet, bool), String> {
-    match read_bytes(path).and_then(|v| decode(&v)) {
-        Ok((doc, sheet)) => Ok((doc, sheet, false)),
+    open_inner(path, false).map(|(d, s, r, _)| (d, s, r))
+}
+pub fn open_recorded(
+    path: &Path,
+) -> Result<(Document, Sheet, bool, crate::timelapse::Reel), String> {
+    open_inner(path, true)
+}
+fn open_inner(
+    path: &Path,
+    history: bool,
+) -> Result<(Document, Sheet, bool, crate::timelapse::Reel), String> {
+    match read_bytes(path).and_then(|v| decode(&v).map(|(d, s)| (d, s, v))) {
+        Ok((doc, sheet, bytes)) => Ok((
+            doc,
+            sheet,
+            false,
+            if history {
+                crate::timelapse::Reel::load(path, &bytes)
+            } else {
+                Default::default()
+            },
+        )),
         Err(primary) if primary.starts_with("Unsupported") => Err(primary),
         Err(primary) => read_bytes(&sidecar(path, ".previous"))
             .and_then(|v| decode(&v))
-            .map(|(d, s)| (d, s, true))
+            .map(|(d, s)| (d, s, true, Default::default()))
             .map_err(|backup| format!("Open failed: {primary}. Previous checkpoint: {backup}")),
     }
 }
@@ -159,6 +179,7 @@ fn save_with(
 ) -> Result<(), String> {
     save_sheet(path, doc, &Sheet::default(), fail, check)
 }
+#[cfg(test)]
 pub fn save_sheet(
     path: &Path,
     doc: &Document,
@@ -166,6 +187,17 @@ pub fn save_sheet(
     fail: u8,
     check: impl Fn() -> Result<(), String>,
 ) -> Result<(), String> {
+    save_recorded(path, doc, sheet, fail, check, None).map(|_| ())
+}
+pub fn save_recorded(
+    path: &Path,
+    doc: &Document,
+    sheet: &Sheet,
+    fail: u8,
+    check: impl Fn() -> Result<(), String>,
+    reel: Option<crate::timelapse::Checkpoint>,
+) -> Result<String, String> {
+    use sha2::Digest;
     check()?;
     let lock = fs::OpenOptions::new()
         .read(true)
@@ -179,6 +211,7 @@ pub fn save_sheet(
     let bytes = encode(doc, sheet)?;
     check()?;
     let pending = stage(path, &bytes, fail == 1)?;
+    let recording = reel.map(|r| (r, sha2::Sha256::digest(&bytes).into()));
     drop(bytes);
     if fail == 2 {
         std::mem::forget(pending);
@@ -210,7 +243,16 @@ pub fn save_sheet(
     if let Some(old) = old {
         fs::rename(&old.0, backup).map_err(|e| e.to_string())?;
     }
-    fs::rename(&pending.0, path).map_err(|e| e.to_string())
+    fs::rename(&pending.0, path).map_err(|e| e.to_string())?;
+    // A local recording error must never invalidate an already published artwork.
+    if let Some((reel, digest)) = recording
+        && let Err(e) = reel.save(doc, path, digest)
+    {
+        let note = format!("Checkpoint saved · time-lapse unavailable: {e}");
+        crate::desktop::log(&note);
+        return Ok(note);
+    }
+    Ok("Checkpoint saved".into())
 }
 
 pub fn png(path: &Path, width: u32, height: u32, image: &[u8]) -> Result<(), String> {

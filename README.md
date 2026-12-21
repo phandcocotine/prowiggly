@@ -2,17 +2,17 @@
 
 ProWiggly is a Windows painting app for drawings that move. Mix still paint and animated strokes on the same layer, or draw individual frames on a timeline. Each wiggly stroke has three repeatable poses and its own speed, phase, intensity and playback order.
 
-**[Download the Windows x64 preview](https://github.com/phandcocotine/prowiggly/releases/download/v0.1.0-preview.1/ProWiggly-v0.1.0-preview.1-Windows-x64.zip)** · [All releases](https://github.com/phandcocotine/prowiggly/releases) · [Report a problem](https://github.com/phandcocotine/prowiggly/issues)
+**[Download the Windows x64 preview](https://github.com/phandcocotine/prowiggly/releases/download/v0.1.0-preview.2/ProWiggly-v0.1.0-preview.2-Windows-x64.zip)** · [All releases](https://github.com/phandcocotine/prowiggly/releases) · [Report a problem](https://github.com/phandcocotine/prowiggly/issues)
 
 ## Download and run
 
-1. Open [the release page](https://github.com/phandcocotine/prowiggly/releases/tag/v0.1.0-preview.1). While this repository is private, sign in with an account that has access.
-2. Under **Assets**, download **ProWiggly-v0.1.0-preview.1-Windows-x64.zip**. GitHub’s automatic source archives are for developers.
+1. Open [the release page](https://github.com/phandcocotine/prowiggly/releases/tag/v0.1.0-preview.2). While this repository is private, sign in with an account that has access.
+2. Under **Assets**, download **ProWiggly-v0.1.0-preview.2-Windows-x64.zip**. GitHub’s automatic source archives are for developers.
 3. Right-click the ZIP, choose **Extract All**, and open **ProWiggly.exe**. The ZIP contains the application, this guide, the license and third-party notices. You can run it without installing Rust, Git or FFmpeg.
 4. This preview is unsigned. Before opening it, you can compare the ZIP’s SHA-256 digest with the checksum on the release page. In PowerShell, run the following in your downloads folder.
 
 ```powershell
-Get-FileHash .\ProWiggly-v0.1.0-preview.1-Windows-x64.zip -Algorithm SHA256
+Get-FileHash .\ProWiggly-v0.1.0-preview.2-Windows-x64.zip -Algorithm SHA256
 ```
 
 Use 64-bit Windows 10 or 11 with an up-to-date graphics driver. DirectX 12 is the default. If the canvas fails to display, try `.\ProWiggly.exe --backend vulkan` or `.\ProWiggly.exe --backend cpu` from the extracted folder. The CPU fallback still uses OpenGL for the window.
@@ -25,6 +25,15 @@ Use 64-bit Windows 10 or 11 with an up-to-date graphics driver. DirectX 12 is th
 4. For hand-drawn animation, press **F6** to expand the timeline. Add or duplicate a frame, draw a change and use **Shift+Space** to play. Wiggle poses never add frames to the timeline.
 5. Save the editable **.pwg** original with **Ctrl+S**. Use **Ctrl+Shift+S** to save under another name. The W beside the document title opens the file menu and recent artwork gallery.
 6. Press **Ctrl+Shift+E** to preview an export. Use PNG for a still image, GIF or APNG for a loop, or MP4 for video. Toggle wiggle in the export settings independently of live preview.
+
+## Watch your painting take shape
+
+Time-lapse recording starts automatically. Open the **document title → Time-lapse** or press **Ctrl+K** and search for **Time-lapse**. Play or scrub the recording, pick 4, 8, 12 or 24 edits per second, then choose **Export MP4** and a new filename. The video ends with a one-second hold. Use **Export artwork** instead for animated brush playback and timeline movies.
+
+- Only the visible canvas is sampled after edits. The recording skips idle time, menus and pointer movement. Rapid edits may be combined. Transparent areas appear white in the video.
+- **Privacy**. Earlier frames may show artwork you later hide or erase. Turn off **Record new edits automatically** to pause recording across documents. Any work still visible when you resume can appear in future frames. **Clear recording** permanently removes this document’s current local recording. It leaves artwork and separately exported files alone.
+- Save the PWG to keep recording history on this PC. ProWiggly stores it separately in `%LOCALAPPDATA%\ProWiggly\Timelapses`, matched to the saved file’s location and contents. Sharing a PWG alone, moving it, or opening it on another computer does not transfer the recording. Export a video before moving a project. Save As can leave a separate recording for the original file.
+- The preview stores up to 1,200 compressed images or 48 MiB per recording, with a maximum long edge of 1,280 pixels. Older edits are sampled less often as the recording fills. Recovery snapshots keep their own local history.
 
 ## Painting shortcuts
 

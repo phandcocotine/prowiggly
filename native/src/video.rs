@@ -1,5 +1,5 @@
 //! Windows H.264 export. Run on the export worker, with no external executable.
-use super::{Options, Path, Plan, Result};
+use super::{Path, Plan, Result};
 use std::os::windows::ffi::OsStrExt;
 use windows::{
     Win32::{
@@ -89,9 +89,9 @@ fn nv12(rgba: &[u8], w: usize, h: usize, dst: &mut [u8]) {
 }
 pub(super) fn mp4(
     path: &Path,
-    o: &Options,
+    quality: u8,
     p: Plan,
-    frame: impl Fn(u32) -> Result<Vec<u8>>,
+    mut frame: impl FnMut(u32) -> Result<Vec<u8>>,
 ) -> Result<()> {
     let _session = start()?;
     let name: Vec<u16> = std::path::absolute(path)
@@ -100,7 +100,7 @@ pub(super) fn mp4(
         .encode_wide()
         .chain([0])
         .collect();
-    let rate = (p.w as f64 * p.h as f64 * p.fps as f64 * (0.045 + 0.003 * o.quality as f64))
+    let rate = (p.w as f64 * p.h as f64 * p.fps as f64 * (0.045 + 0.003 * quality as f64))
         .clamp(400000., 60000000.) as u32;
     let output = media_type(p, Some(rate)).map_err(failure)?;
     let input = media_type(p, None).map_err(failure)?;

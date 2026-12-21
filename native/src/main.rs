@@ -19,6 +19,7 @@ mod present;
 #[cfg(test)]
 mod regression;
 mod svg;
+mod timelapse;
 mod view;
 mod workspace;
 use background::{Action, Background};
@@ -50,6 +51,7 @@ struct App {
     eraser_size: [f32; 2],
     brush_before_erase: Option<(Brush, bool)>,
     boil: f32,
+    lapse: timelapse::Recorder,
     desk: workspace::Desk,
     saved: Option<(String, u64, annotations::Sheet)>,
     saving: std::collections::BTreeMap<u64, (String, u64, annotations::Sheet)>,
@@ -152,6 +154,7 @@ impl App {
             eraser_size: [14., 1.],
             brush_before_erase: None,
             boil: 0.,
+            lapse: Default::default(),
             desk: Default::default(),
             saved: None,
             saving: Default::default(),
@@ -409,26 +412,29 @@ impl App {
         }
     }
     fn submit(&mut self, action: Action) {
-        self.status =
-            match self
-                .io
-                .submit_sheet(action, &self.doc, Path::new(&self.path), &self.notes.data)
-            {
-                Ok(id) => {
-                    if action == Action::Save {
-                        self.saving.insert(
-                            id,
-                            (
-                                self.path.clone(),
-                                self.doc.content_id(),
-                                self.notes.data.clone(),
-                            ),
-                        );
-                    }
-                    format!("Queued operation {id}")
+        self.status = match self.io.submit_recorded(
+            action,
+            &self.doc,
+            Path::new(&self.path),
+            &self.notes.data,
+            (action == Action::Save)
+                .then(|| self.lapse.checkpoint(&self.doc, self.ws.prefs.record_lapse)),
+        ) {
+            Ok(id) => {
+                if action == Action::Save {
+                    self.saving.insert(
+                        id,
+                        (
+                            self.path.clone(),
+                            self.doc.content_id(),
+                            self.notes.data.clone(),
+                        ),
+                    );
                 }
-                Err(error) => error,
-            };
+                format!("Queued operation {id}")
+            }
+            Err(error) => error,
+        };
     }
 
     fn try_open(&mut self) -> bool {
@@ -436,8 +442,9 @@ impl App {
             self.status = "Wait for queued operations before reopening".into();
             return false;
         }
-        match files::open_sheet(Path::new(&self.path)) {
-            Ok((doc, sheet, recovered)) => {
+        match files::open_recorded(Path::new(&self.path)) {
+            Ok((doc, sheet, recovered, reel)) => {
+                self.lapse = timelapse::Recorder::open(&doc, reel);
                 self.kit.assist = sheet.guides.clone().unwrap_or_default();
                 self.notes = annotations::Overlay::from_sheet(sheet);
                 self.ws.quad = None;
@@ -1105,6 +1112,7 @@ impl eframe::App for App {
             ctx.request_repaint_after(Duration::from_millis(12));
         }
         self.workspace(ui);
+        self.record_edits(&ctx);
     }
 }
 fn main() {

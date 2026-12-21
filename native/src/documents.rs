@@ -121,6 +121,9 @@ impl Recovery {
         if self.job.is_some() {
             return;
         }
+        if let Err(e) = crate::timelapse::remove(&self.path) {
+            desktop::log(&e)
+        }
         for file in [
             &self.path,
             &self.path.with_extension("pwg.previous"),
@@ -276,10 +279,13 @@ impl App {
             self.file_error("Choose a location outside the recovery folder.".into());
             return;
         }
-        match self
-            .io
-            .submit_sheet(Action::Save, &self.doc, &path, &self.notes.data)
-        {
+        match self.io.submit_recorded(
+            Action::Save,
+            &self.doc,
+            &path,
+            &self.notes.data,
+            Some(self.lapse.checkpoint(&self.doc, self.ws.prefs.record_lapse)),
+        ) {
             Ok(id) => {
                 self.saving.insert(
                     id,
@@ -309,7 +315,7 @@ impl App {
         }
         if let Some(stamp) = self.saving.remove(&id) {
             match result {
-                Ok(_) => {
+                Ok(note) => {
                     self.path = stamp.0.clone();
                     self.saved = Some(stamp);
                     self.desk.unsaved = false;
@@ -320,6 +326,9 @@ impl App {
                         "Artwork saved"
                     }
                     .into();
+                    if note.contains("time-lapse") {
+                        self.status = note
+                    }
                 }
                 Err(e) => {
                     self.desk.waiting = None;
@@ -400,6 +409,7 @@ impl App {
             }
             Intent::Close => {
                 self.clear_snapshot();
+                self.lapse = Default::default();
                 self.doc = Document::new(768, 512);
                 self.doc.layers.truncate(1);
                 self.doc.layers[0].name = "Layer 1".into();
@@ -425,6 +435,7 @@ impl App {
                         ..Default::default()
                     });
                     self.doc = image.doc;
+                    self.lapse = timelapse::Recorder::open(&self.doc, Default::default());
                     self.path = format!("{name}.pwg");
                     self.saved = None;
                     self.desk.unsaved = true;
@@ -462,8 +473,9 @@ impl App {
             return;
         };
         if restore {
-            match files::open_sheet(&r.path) {
-                Ok((doc, sheet, _)) => {
+            match files::open_recorded(&r.path) {
+                Ok((doc, sheet, _, reel)) => {
+                    self.lapse = timelapse::Recorder::open(&doc, reel);
                     self.doc = doc;
                     self.kit.assist = sheet.guides.clone().unwrap_or_default();
                     self.notes = annotations::Overlay::from_sheet(sheet);
@@ -534,10 +546,13 @@ impl App {
                 .is_none_or(|(id, s)| *id != self.doc.content_id() || s != &self.notes.data)
             {
                 if Instant::now() >= r.due && self.io.pending() == 0 {
-                    match self
-                        .io
-                        .submit_sheet(Action::Save, &self.doc, &r.path, &self.notes.data)
-                    {
+                    match self.io.submit_recorded(
+                        Action::Save,
+                        &self.doc,
+                        &r.path,
+                        &self.notes.data,
+                        Some(self.lapse.checkpoint(&self.doc, self.ws.prefs.record_lapse)),
+                    ) {
                         Ok(id) => {
                             r.job = Some(id);
                             r.last = Some((self.doc.content_id(), self.notes.data.clone()))
@@ -651,6 +666,7 @@ impl App {
             ..Default::default()
         });
         self.doc = doc;
+        self.lapse = timelapse::Recorder::open(&self.doc, Default::default());
         self.path = format!("{name}.pwg");
         self.saved = None;
         self.desk.unsaved = true;
