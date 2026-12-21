@@ -1154,7 +1154,10 @@ fn launch() -> Result<(), Box<dyn std::error::Error>> {
         ipad_host::install_log();
         let metal = ipad_host::metal_available();
         desktop::log(&format!("Metal adapter available: {metal}"));
-        if !metal || std::env::var_os("PROWIGGLY_METAL").is_none() {
+        if !metal
+            || std::env::var_os("PROWIGGLY_CPU").is_some()
+            || (cfg!(target_abi = "sim") && std::env::var_os("PROWIGGLY_METAL").is_none())
+        {
             return ipad_host::run();
         }
         desktop::log("Starting iPad workspace with Metal");
@@ -1222,11 +1225,16 @@ fn launch() -> Result<(), Box<dyn std::error::Error>> {
         options.wgpu_options.surface = eframe::egui_wgpu::SurfaceConfig::LOW_LATENCY;
     }
     let backend_bits = match backend.as_str() {
+        #[cfg(target_os = "ios")]
+        "metal" => Some(wgpu::Backends::METAL),
         "dx12" => Some(wgpu::Backends::DX12),
         "vulkan" => Some(wgpu::Backends::VULKAN),
         _ => None,
     };
+    #[cfg(not(target_os = "ios"))]
     let mut fallback = None;
+    #[cfg(target_os = "ios")]
+    let fallback = None;
     #[cfg(not(target_os = "ios"))]
     {
         options.renderer = eframe::Renderer::Glow;
@@ -1240,7 +1248,12 @@ fn launch() -> Result<(), Box<dyn std::error::Error>> {
             }
             Err(error) => {
                 eprintln!("GPU setup failed: {error}");
-                fallback = Some(format!("GPU unavailable: {error}. CPU reference active."));
+                #[cfg(target_os = "ios")]
+                return ipad_host::run();
+                #[cfg(not(target_os = "ios"))]
+                {
+                    fallback = Some(format!("GPU unavailable: {error}. CPU reference active."));
+                }
             }
         }
     }

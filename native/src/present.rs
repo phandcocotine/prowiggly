@@ -190,9 +190,21 @@ pub async fn setup(backend: w::Backends) -> Result<egui_wgpu::WgpuSetupExisting,
         })
         .max_by_key(|a| a.get_info().device_type == w::DeviceType::DiscreteGpu)
         .ok_or_else(|| format!("No hardware adapter for {backend:?}"))?;
+    // Metal on iPad can expose 15 inter-stage variables. The painting shaders
+    // only need a few. Request a supported limit before starting the event loop.
+    #[cfg(target_os = "ios")]
+    let limits = w::Limits {
+        max_inter_stage_shader_variables: adapter
+            .limits()
+            .max_inter_stage_shader_variables
+            .min(w::Limits::default().max_inter_stage_shader_variables),
+        ..Default::default()
+    };
     let (device, queue) = adapter
         .request_device(&w::DeviceDescriptor {
             label: Some("ProWiggly viewport"),
+            #[cfg(target_os = "ios")]
+            required_limits: limits,
             required_features: adapter.features() & w::Features::TIMESTAMP_QUERY,
             ..Default::default()
         })

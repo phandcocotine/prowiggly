@@ -13,7 +13,7 @@ xcodegen generate
 open ProWiggly.xcodeproj
 ```
 
-Select the ProWiggly scheme and an iPad destination. Use Run to draw or Test to run the interaction tests. The default presentation path uses Core Animation and the CPU renderer. Metal is experimental and can be selected by setting the PROWIGGLY_METAL environment variable in Xcode. Test Pencil pressure, tilt, palm rejection, latency and sustained memory use on real hardware.
+Select the ProWiggly scheme and an iPad destination. Use Run to draw or Test to run the interaction tests. The simulator uses Core Animation and the CPU renderer by default. Devices request Metal with a CPU fallback if adapter setup fails. Set PROWIGGLY_CPU=1 in the Xcode scheme to force software presentation or PROWIGGLY_METAL=1 to try Metal in Simulator. Test Pencil pressure, tilt, palm rejection, latency and sustained memory use on real hardware.
 
 A simulator build downloaded from the private iPad workflow runs only in an Apple Silicon iPad Simulator. Unzip the downloaded artifact and its inner ZIP, then drag ProWiggly.app onto a running simulator. A simulator app cannot be installed on a physical iPad.
 
