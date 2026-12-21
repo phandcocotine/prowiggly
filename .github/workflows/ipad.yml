@@ -39,6 +39,7 @@ jobs:
           key: ipad-${{ runner.arch }}-${{ hashFiles('ipad/Cargo.lock', 'ipad/Cargo.toml') }}-${{ github.sha }}
           restore-keys: |
             ipad-${{ runner.arch }}-${{ hashFiles('ipad/Cargo.lock', 'ipad/Cargo.toml') }}-
+            ipad-${{ runner.arch }}-
       - name: Build and run on iPad Simulator
         run: |
           set -eo pipefail
@@ -59,9 +60,9 @@ jobs:
         if: always()
         run: |
           mkdir -p evidence
-          xcrun xcresulttool export diagnostics --path test.xcresult --output-path diagnostics || true
+          if [ ! -f ProWiggly-iPad-Simulator.zip ]; then xcrun xcresulttool export diagnostics --path test.xcresult --output-path diagnostics || true; fi
           if [ -d diagnostics ]; then
-            find diagnostics -name '*.ips' -exec cp {} evidence/ \;
+            find diagnostics -name 'ProWiggly*.ips' -exec cp {} evidence/ \;
             grep -hERi 'panicked|fatal error|no adapter|uncaught exception|metal device|could not create|terminating app' diagnostics | head -c 2000 || true
           fi
           xcrun xcresulttool export attachments --path test.xcresult --output-path evidence/screens || true

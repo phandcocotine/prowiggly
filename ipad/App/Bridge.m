@@ -147,3 +147,32 @@ int main(int argc,char **argv) {
     }
     return 0;
 }
+
+#import <Metal/Metal.h>
+#import <QuartzCore/QuartzCore.h>
+bool pw_has_metal(void) {
+    return MTLCreateSystemDefaultDevice()!=nil;
+}
+// Virtualized Macs can have no Metal adapter. Present the same workspace
+// through a non-interactive Core Animation layer on those simulators.
+void pw_present(void *view,const uint8_t *bytes,uint32_t w,uint32_t h) {
+    @autoreleasepool {
+        UIView *host=(__bridge UIView *)view;
+        static CALayer *layer;
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        if (!layer)layer=[CALayer layer];
+        if(layer.superlayer!=host.layer)[host.layer addSublayer:layer];
+        layer.frame=host.bounds;
+        CFDataRef pixels=CFDataCreate(NULL,bytes,(CFIndex)w*h*4);
+        CGDataProviderRef data=CGDataProviderCreateWithCFData(pixels);
+        CGColorSpaceRef space=CGColorSpaceCreateDeviceRGB();
+        CGImageRef image=CGImageCreate(w,h,8,32,4*w,space,kCGImageAlphaPremultipliedLast|kCGBitmapByteOrder32Big,data,NULL,false,kCGRenderingIntentDefault);
+        layer.contents=(__bridge id)image;
+        CGImageRelease(image);
+        CGColorSpaceRelease(space);
+        CGDataProviderRelease(data);
+        CFRelease(pixels);
+        [CATransaction commit];
+    }
+}

@@ -5,6 +5,8 @@
 mod desktop;
 #[cfg(target_os="ios")]
 mod ipad;
+#[cfg(target_os="ios")]
+mod ipad_host;
 macro_rules! eprintln {
     ($($arg:tt)*) => {{
         std::eprintln!($($arg)*);
@@ -1061,6 +1063,11 @@ impl eframe::App for App {
         self.keys_input(ctx, input);
     }
     fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
+        self.paint_workspace(ui)
+    }
+}
+impl App {
+    fn paint_workspace(&mut self,ui:&mut egui::Ui){
         let ctx = ui.ctx().clone();
         self.poll_paint(&ctx);
         for complete in self.io.poll() {
@@ -1136,7 +1143,15 @@ fn launch() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os="ios")]
     let mut args = std::iter::empty::<String>();
     #[cfg(target_os="ios")]
-    desktop::log("Starting iPad workspace");
+    {
+        ipad_host::install_log();
+        let metal=ipad_host::metal_available();
+        desktop::log(&format!("Metal adapter available: {metal}"));
+        if cfg!(target_abi="sim") || !metal {
+            return ipad_host::run();
+        }
+        desktop::log("Starting iPad workspace with Metal");
+    }
     #[cfg(not(target_os="ios"))]
     let mut args = std::env::args().skip(1);
     let mut backend = if cfg!(target_os="ios"){"metal"}else{"dx12"}.to_owned();
