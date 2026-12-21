@@ -114,6 +114,22 @@ extension DrawingTests {
         point(0.20,0.5-94/h).tap()
         sleep(2)
         shot("Reopened")
+        point(0.10,top).tap()
+        sleep(1)
+        point(0.25,336/h).tap()
+        sleep(1)
+        shot("Paper")
+        point(0.45,0.50+30/h).tap()
+        sleep(2)
+        shot("Textured")
+        point(0.10,top).tap()
+        sleep(1)
+        point(0.25,310/h).tap()
+        let system = XCUIApplication(bundleIdentifier:"com.apple.springboard")
+        let allow = system.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow'")).firstMatch
+        if allow.waitForExistence(timeout:8) { allow.tap() }
+        sleep(4)
+        shot("PhotoExport")
         XCTAssertEqual(app.state,.runningForeground)
     }
 }

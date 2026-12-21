@@ -53,6 +53,9 @@ jobs:
           app=$(xcrun simctl get_app_container "$DEVICE" com.phandcocotine.prowiggly data)
           find "$app/Documents" -name '*.pwg' -size +0c | grep pwg
           find "$app" -name desktop.log -exec cat {} \; | grep -E "Reopened artwork . [1-9][0-9]* recording frames"
+          if [ "${{ inputs.tablet }}" != "true" ]; then
+            find "$app" -name desktop.log -exec cat {} \; | grep "Photos saved png"
+          fi
           bundle=DerivedData/Build/Products/Debug-iphonesimulator/ProWiggly.app
           python3 -c 'import plistlib,sys; p=plistlib.load(open(sys.argv[1],"rb")); assert p["UIFileSharingEnabled"] and p["LSSupportsOpeningDocumentsInPlace"] and set(p["UIDeviceFamily"])=={1,2}' "$bundle/Info.plist"
           ditto -c -k --keepParent "$bundle" ProWiggly-iOS-Simulator.zip

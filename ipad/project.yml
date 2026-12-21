@@ -34,7 +34,7 @@ targets:
         INFOPLIST_KEY_UIStatusBarHidden: YES
         INFOPLIST_KEY_UIRequiresFullScreen: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
-        OTHER_LDFLAGS: "$(inherited) -L$(BUILT_PRODUCTS_DIR) -lprowiggly_ipad -lc++ -liconv -lz -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics -framework CoreVideo -framework CoreMedia -framework AVFoundation -framework UniformTypeIdentifiers -framework Security -framework SystemConfiguration -framework GameController -framework UIKit"
+        OTHER_LDFLAGS: "$(inherited) -L$(BUILT_PRODUCTS_DIR) -lprowiggly_ipad -lc++ -liconv -lz -framework Metal -framework QuartzCore -framework CoreText -framework CoreGraphics -framework CoreVideo -framework CoreMedia -framework AVFoundation -framework UniformTypeIdentifiers -framework Security -framework SystemConfiguration -framework GameController -framework UIKit -framework Photos"
     preBuildScripts:
       - name: Build painting workspace
         script: bash "$SRCROOT/rust.sh"

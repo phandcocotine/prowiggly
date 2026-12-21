@@ -1399,6 +1399,29 @@ const ACTIONS: &[Cmd] = &[
         icon: 9,
     },
     Cmd {
+        id: "paper",
+        title: "Canvas texture",
+        group: "Document",
+        detail: "Choose paper for all frames",
+        aliases: "texture grain paper cotton linen background",
+        scope: "all",
+        mode: "press",
+        keys: &[],
+        icon: 9,
+    },
+    #[cfg(target_os="ios")]
+    Cmd {
+        id: "photos",
+        title: "Save to Photos",
+        group: "Document",
+        detail: "Save the current frame as PNG in Photos",
+        aliases: "gallery export photo album camera roll",
+        scope: "all",
+        mode: "press",
+        keys: &[],
+        icon: 9,
+    },
+    Cmd {
         id: "export",
         title: "Export artwork",
         group: "Document",
@@ -2315,6 +2338,7 @@ enum SheetUi {
     Studio,
     Publish,
     Timelapse,
+    Paper,
     Guide,
     Editor,
     Commands,
@@ -2626,6 +2650,12 @@ impl App {
                 if self.ws.publish.job.is_none() { self.ws.publish.last.clear() }
                 self.ws.show_sheet(SheetUi::Timelapse);
             }
+            "paper" => {
+                self.finish_pending();
+                self.ws.show_sheet(SheetUi::Paper);
+            }
+            #[cfg(target_os="ios")]
+            "photos" => self.quick_photo(ctx),
             "export" => self.open_publish(),
             "rename" | "copylayer" | "dellayer" | "layerup" | "layerdown" | "solo" | "lock"
             | "alpha" | "clip" | "mask" | "dropmask" | "group" | "ungroup" | "merge" | "import"

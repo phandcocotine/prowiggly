@@ -6,6 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 unsafe extern "C" {
+    fn pw_add_to_photos(path: *const c_char) -> i32;
     fn pw_pick(multiple: bool);
     fn pw_name(name: *const c_char);
     fn pw_sample(id: u64, values: *mut f32) -> bool;
@@ -32,6 +33,29 @@ pub fn destination(name: &str, extension: &str) -> PathBuf {
         file = root.join(format!("{leaf} {n}.{extension}"))
     }
     file
+}
+// Called by the export worker. Only remove a file our encoder successfully created.
+pub fn photos(
+    ext: &str,
+    encode: impl FnOnce(&Path) -> Result<(), String>,
+) -> Result<String, String> {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!("ProWiggly-{stamp}.{ext}"));
+    let name = CString::new(path.as_os_str().as_encoded_bytes()).map_err(|e| e.to_string())?;
+    encode(&path)?;
+    let result = unsafe { pw_add_to_photos(name.as_ptr()) };
+    let _ = std::fs::remove_file(path);
+    match result {
+        0 => {
+            crate::desktop::log(&format!("Photos saved {ext}"));
+            Ok("Saved to Photos".into())
+        }
+        1 => Err("Allow ProWiggly to add photos in Settings → Privacy & Security → Photos.".into()),
+        _ => Err("Photos could not save this export. Check storage or export to Files.".into()),
+    }
 }
 pub fn suspended() -> bool {
     unsafe { pw_suspended() }

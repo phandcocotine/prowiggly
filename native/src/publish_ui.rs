@@ -24,6 +24,31 @@ struct Publication {
     last: String,
 }
 impl App {
+    #[cfg(target_os="ios")]
+    fn quick_photo(&mut self, ctx: &Context) {
+        if self.ws.publish.job.is_some() {
+            self.status = "Another export is in progress".into();
+            return;
+        }
+        self.finish_pending();
+        let doc = self.doc.snapshot();
+        let sample = prowiggly_engine::FrameSample {
+            authored: self.shown_frame, motion: self.frame, wiggle: self.export_wiggle, rest: false,
+        };
+        let (tx, result) = std::sync::mpsc::channel();
+        match std::thread::Builder::new().name("Save to Photos".into()).spawn(move || {
+            let _ = tx.send(crate::ipad::photos("png", |path| {
+                crate::files::publish_png(path, &doc, sample, || Ok(()))
+            }));
+        }) {
+            Ok(_) => {
+                self.ws.publish.job = Some(ExportTask { state: Default::default(), result, total: 1 });
+                self.status = "Saving to Photos…".into();
+                ctx.request_repaint();
+            }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
     pub(super) fn open_publish(&mut self) {
         self.ws.show_sheet(SheetUi::Publish);
         let p = &mut self.ws.publish;
@@ -471,7 +496,14 @@ impl App {
                     ui.colored_label(c.accent, e);
                 }
                 ui.horizontal_wrapped(|ui| {
-                    field(ui, &mut p.dest, "New local destination", w - 254., false);
+                    #[cfg(target_os="ios")]
+                    let photos = matches!(o.kind, Format::Png | Format::Jpeg | Format::Mp4 | Format::Gif)
+                        && ui.add_enabled(plan.is_ok(), Button::new("Save to Photos").min_size(vec2(125., 36.))).clicked();
+                    #[cfg(not(target_os="ios"))]
+                    let photos = false;
+                    #[cfg(not(target_os="ios"))]
+                    field(ui, &mut p.dest, "New local destination", (w - 254.).max(80.), false);
+                    #[cfg(not(target_os="ios"))]
                     if ui.button("Browse…").clicked() {
                         let name = Path::new(&p.dest)
                             .file_name()
@@ -492,11 +524,11 @@ impl App {
                             Err(e) => p.last = e,
                         }
                     }
-                    if ui
+                    if photos || ui
                         .add_enabled(
                             plan.is_ok(),
                             Button::new(
-                                egui::RichText::new(format!("Export {}", o.kind.label()))
+                                egui::RichText::new(if cfg!(target_os="ios") { "Save to Files".into() } else { format!("Export {}", o.kind.label()) })
                                     .font(semi(14.))
                                     .color(c.bar),
                             )
@@ -506,6 +538,9 @@ impl App {
                         .clicked()
                     {
                         let snap = d.snapshot();
+                        #[cfg(target_os="ios")]
+                        let file = crate::ipad::destination(&self.path, o.kind.ext());
+                        #[cfg(not(target_os="ios"))]
                         let file = PathBuf::from(&p.dest);
                         let opt = o.clone();
                         let state = Arc::new(media::Progress::default());
@@ -514,6 +549,13 @@ impl App {
                         match std::thread::Builder::new()
                             .name("artwork export".into())
                             .spawn(move || {
+                                #[cfg(target_os="ios")]
+                                if photos {
+                                    let _ = tx.send(crate::ipad::photos(opt.kind.ext(), |path| {
+                                        media::publish(&snap, &opt, path, &progress).map(|_| ())
+                                    }));
+                                    return;
+                                }
                                 let _ = tx.send(media::publish(&snap, &opt, &file, &progress));
                             }) {
                             Ok(_) => {

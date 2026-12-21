@@ -10,6 +10,10 @@ One option is [Sideloadly for Windows](https://sideloadly.io/), a third-party si
 
 In portrait, use the top bar to save, undo, redo or show layers and the timeline. Drag the two tracks above the brush bar to change size and opacity. Tap the wave in the brush bar to switch on wiggle. In landscape, tap the brush size for detailed controls.
 
+Use the W menu → **Canvas texture** to choose fine paper, watercolor, kraft or linen. The texture sits on a locked shared background beneath the paint. **No texture** removes it and restores transparent areas. Undo and redo also work.
+
+Use **Save to Photos** in the W menu for a PNG of the current frame. Grant add-only access when prompted. **Export artwork** also offers Photos for PNG, JPEG, GIF and MP4, and **Time-lapse** can save a replay directly to Photos. Save a PWG in Files to keep your layers editable.
+
 ## Run in Apple’s Simulator
 
 Use an Apple Silicon Mac with Xcode and an installed iOS simulator runtime. Install XcodeGen and stable Rust, then run these commands from the repository root.

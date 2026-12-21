@@ -34,6 +34,7 @@ include!("stack_ui.rs");
 include!("publish_ui.rs");
 include!("timelapse_ui.rs");
 include!("preferences.rs");
+include!("paper_ui.rs");
 include!("documents.rs");
 #[cfg(target_os="ios")]
 include!("ipad_ui.rs");

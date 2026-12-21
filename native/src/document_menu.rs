@@ -6,7 +6,12 @@ const FILE_GROUPS: &[&[(&str, &str)]] = &[
         ("recent", "Gallery · recent"),
         ("closedoc", "Close artwork"),
     ],
-    &[("save", "Save"), ("as", "Save as…")],
+    &[
+        ("save", "Save"), ("as", "Save as…"),
+        #[cfg(target_os="ios")]
+        ("photos", "Save to Photos"),
+        ("paper", "Canvas texture…"),
+    ],
     &[
         ("import", "Import image…"),
         ("brushfiles", "Import brushes…"),

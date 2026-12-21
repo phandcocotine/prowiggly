@@ -200,7 +200,8 @@ impl App {
             });
         } else {
             ui.horizontal_wrapped(|ui| {
-                if ui
+                let photos = cfg!(target_os="ios") && ui.add_enabled(!busy, Button::new("Save to Photos")).clicked();
+                if photos || ui
                     .add_enabled(!busy, Button::new("Export MP4…").fill(c.selection))
                     .clicked()
                 {
@@ -209,15 +210,17 @@ impl App {
                         .file_stem()
                         .unwrap_or_default()
                         .to_string_lossy();
-                    match desktop::choose(
+                    let target = if photos { Ok(Some(PathBuf::new())) } else { desktop::choose(
                         Picker::Output("mp4"),
                         &self.desk.locations.output,
                         &format!("{name}-timelapse.mp4"),
-                    ) {
+                    ) };
+                    match target {
                         Ok(Some(file)) => {
-                            self.desk.locations.output =
-                                file.parent().unwrap_or(Path::new("")).into();
-                            self.desk.locations.store(&self.desk.root);
+                            if !photos {
+                                self.desk.locations.output = file.parent().unwrap_or(Path::new("")).into();
+                                self.desk.locations.store(&self.desk.root);
+                            }
                             let speed = replay.speed;
                             let reel = reel.clone();
                             let state = Arc::new(media::Progress::default());
@@ -226,6 +229,13 @@ impl App {
                             match std::thread::Builder::new()
                                 .name("time-lapse export".into())
                                 .spawn(move || {
+                                    #[cfg(target_os="ios")]
+                                    if photos {
+                                        let _ = tx.send(crate::ipad::photos("mp4", |path| {
+                                            media::publish_lapse(&reel, speed, path, &progress).map(|_| ())
+                                        }));
+                                        return;
+                                    }
                                     let _ = tx
                                         .send(media::publish_lapse(&reel, speed, &file, &progress));
                                 }) {

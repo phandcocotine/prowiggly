@@ -99,6 +99,35 @@ static UIViewController *presenter(void) {
     while(vc.presentedViewController) vc=vc.presentedViewController;
     return vc;
 }
+#import <Photos/Photos.h>
+
+// Called only by a background encoder. Keep the temporary file until Photos
+// confirms the transaction, even if the artist closes the export sheet.
+int pw_add_to_photos(const char *path) {
+    @autoreleasepool {
+        if ([NSThread isMainThread]) return 2;
+        NSURL *url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:path]];
+        dispatch_semaphore_t finished = dispatch_semaphore_create(0);
+        __block PHAuthorizationStatus access = PHAuthorizationStatusNotDetermined;
+        [PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelAddOnly
+            handler:^(PHAuthorizationStatus status) {
+                access = status;
+                dispatch_semaphore_signal(finished);
+            }];
+        dispatch_semaphore_wait(finished, DISPATCH_TIME_FOREVER);
+        if (access != PHAuthorizationStatusAuthorized && access != PHAuthorizationStatusLimited) return 1;
+        PHAssetResourceType type = [url.pathExtension isEqualToString:@"mp4"]
+            ? PHAssetResourceTypeVideo : PHAssetResourceTypePhoto;
+        NSError *error = nil;
+        BOOL ok = [[PHPhotoLibrary sharedPhotoLibrary] performChangesAndWait:^{
+            PHAssetCreationRequest *request = [PHAssetCreationRequest creationRequestForAsset];
+            [request addResourceWithType:type fileURL:url options:nil];
+        } error:&error];
+        if (!ok) NSLog(@"ProWiggly Photos export: %@",error);
+        return ok ? 0 : 2;
+    }
+}
+
 void pw_pick(bool multiple){
     UIViewController *vc=presenter();
     if(!vc){pw_selected("Files is unavailable",true,true);return;}
