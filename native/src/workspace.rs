@@ -1347,8 +1347,11 @@ impl App {
             canvas.min.x += 60.;
         }
         if !self.notes.active && !self.ws.focus && !modal {
-            self.tool_panel(&ctx, canvas);
-            self.color_panel5(&ctx, canvas);
+            let inspector_open = self.ws.prefs.panels.iter().any(|p| p.open && !p.mini);
+            if !phone_layout() || !inspector_open {
+                self.tool_panel(&ctx, canvas);
+                self.color_panel5(&ctx, canvas);
+            }
         }
         self.dirty |= self.color.refresh(self.doc.working_space);
         self.commit_boundary(&ctx);

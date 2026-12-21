@@ -111,7 +111,7 @@ extension DrawingTests {
         point(0.25,197/h).tap()
         sleep(2)
         shot("Gallery")
-        point(0.20,0.5-130/h).tap()
+        point(0.20,0.5-94/h).tap()
         sleep(2)
         shot("Reopened")
         XCTAssertEqual(app.state,.runningForeground)

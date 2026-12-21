@@ -2776,7 +2776,11 @@ impl App {
     fn action_button(&mut self, ui: &mut Ui, id: &str) {
         let a = cmd(id);
         let r = self.reason(a);
-        let hint = self.ws.hint(id);
+        let hint = match id {
+            "new" if phone_layout() => "New".to_owned(),
+            "open" if phone_layout() => "Open".to_owned(),
+            _ => self.ws.hint(id),
+        };
         if ui
             .add_enabled(r.is_none(), Button::new(&hint))
             .on_disabled_hover_text(r.unwrap_or_default())

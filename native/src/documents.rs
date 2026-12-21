@@ -699,11 +699,13 @@ impl App {
         if first {
             self.desk.gallery = Gallery::default();
         }
+        let compact = phone_layout();
         ui.horizontal(|ui| {
+            let search = if compact { (ui.available_width() - 133.).max(95.) } else { 210. };
             ui.add(
                 egui::TextEdit::singleline(&mut self.desk.gallery.query)
-                    .hint_text("Search recent artwork")
-                    .desired_width(210.),
+                    .hint_text(if compact { "Search" } else { "Search recent artwork" })
+                    .desired_width(search),
             );
             self.action_button(ui, "new");
             self.action_button(ui, "open");
@@ -799,6 +801,8 @@ impl App {
                                 }
                                 let label = if matches!(image, Some(None)) {
                                     "Preview unavailable".into()
+                                } else if phone_layout() {
+                                    "On My iPhone".into()
                                 } else {
                                     path.display().to_string()
                                 };

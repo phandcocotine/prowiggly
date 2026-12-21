@@ -133,6 +133,7 @@ impl App {
             New => (706., 466., "New Artwork"),
             Confirm => (466., 156., "Save changes?"),
             Recover => (480., 172., "Recover your artwork?"),
+            Recent if phone_layout() => (560., 510., "Recent artwork"),
             Recent => (560., 510., "Gallery · recent artwork"),
             Failure => (460., 166., "Artwork files"),
         };
@@ -1276,6 +1277,15 @@ impl App {
         if id == "color" {
             p.circle_filled(center, 12., rgb(self.ink.color.map(|v| (v * 255.) as u8)));
             p.circle_stroke(center, 12., Stroke::new(1., c.edge));
+        } else if id == "save" {
+            let stroke = Stroke::new(1.7, color);
+            let at = |x, y| center + vec2(x, y);
+            p.line_segment([at(0., -10.), at(0., 3.)], stroke);
+            p.line_segment([at(-5., -2.), at(0., 3.)], stroke);
+            p.line_segment([at(5., -2.), at(0., 3.)], stroke);
+            p.line_segment([at(-9., 3.), at(-9., 9.)], stroke);
+            p.line_segment([at(-9., 9.), at(9., 9.)], stroke);
+            p.line_segment([at(9., 9.), at(9., 3.)], stroke);
         } else if id == "keys" {
             let box_r = Rect::from_center_size(center, vec2(24., 16.));
             p.rect_stroke(
