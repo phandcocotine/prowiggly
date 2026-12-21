@@ -341,7 +341,7 @@ impl App {
                     self.status = if self.modified() {
                         "Earlier revision saved · newer edits remain"
                     } else {
-                        if cfg!(target_os="ios"){"Saved in Files · On My iPad · ProWiggly"}else{"Artwork saved"}
+                        if cfg!(target_os="ios"){"Saved in Files · ProWiggly"}else{"Artwork saved"}
                     }
                     .into();
                     if note.contains("time-lapse") {
@@ -1054,7 +1054,7 @@ impl App {
                 d.destination = None;
             }
             if ui
-                .selectable_label(d.destination.is_some(), if cfg!(target_os="ios"){"Save on My iPad"}else{"Save to…"})
+                .selectable_label(d.destination.is_some(), if cfg!(target_os="ios"){"Save in Files"}else{"Save to…"})
                 .clicked()
             {
                 match desktop::choose(

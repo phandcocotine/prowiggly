@@ -1167,7 +1167,11 @@ fn transfer_file(p: &mut Prefs, path: &Path, kind: usize, save: bool) -> Result<
 impl App {
     fn slim_bar(&mut self, ui: &mut Ui, top: bool) {
         let ids: &[&str] = if top {
-            if ui.available_width() < 570. {
+            if phone_layout() && ui.available_width()<570.{
+                &["file","undo","redo","save","timeline","layers","settings"]
+            }else if phone_layout(){
+                &["file","undo","redo","save","fit","command","live","timeline","layers","settings","focus"]
+            }else if ui.available_width() < 570. {
                 &[
                     "file", "undo", "redo", "command", "live", "layers", "keys", "settings",
                 ]
@@ -1181,6 +1185,8 @@ impl App {
             &[
                 "pen", "line", "arrow", "distance", "angle", "rub", "measure", "annotate",
             ]
+        } else if phone_layout() && ui.available_width()<560.{
+            &["library","brush","erase","brushes","wig","sample","color"]
         } else if cfg!(target_os="ios") && ui.available_width()>=650. {
             &["toolbox","library","load","brush","erase","brushes","wig","smaller","bigger","less","more","quick","sample","color"]
         } else if ui.available_width() < 560. {
@@ -1233,6 +1239,7 @@ impl App {
         let p = ui.painter();
         let label = match id {
             "file" => "File",
+            "save" => "Save",
             "command" => "Find",
             "keys" => "Keys",
             "settings" => "Setup",

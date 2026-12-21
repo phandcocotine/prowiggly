@@ -45,10 +45,15 @@ bool pw_sample(uint64_t uid,float *out) {
     }
     return false;
 }
+bool pw_phone(void) {
+    return UIDevice.currentDevice.userInterfaceIdiom==UIUserInterfaceIdiomPhone;
+}
 void pw_safe_area(float *pair) {
     UIEdgeInsets safe = editor.safeAreaInsets;
     pair[0] = safe.top;
     pair[1] = safe.bottom;
+    pair[2] = safe.left;
+    pair[3] = safe.right;
 }
 // wgpu sizes its drawable to winit's inner size, but the parent UIView spans
 // the whole screen. Keep the Metal layer at native aspect ratio after rotation.
@@ -105,7 +110,7 @@ void pw_pick(bool multiple){
 void pw_name(const char *title){
     UIViewController *vc=presenter();
     if(!vc){pw_selected("Cannot present save dialog",true,true);return;}
-    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Save artwork" message:@"Files  ›  On My iPad  ›  ProWiggly" preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Save artwork" message:(pw_phone()?@"Files  ›  On My iPhone  ›  ProWiggly":@"Files  ›  On My iPad  ›  ProWiggly") preferredStyle:UIAlertControllerStyleAlert];
     [a addTextFieldWithConfigurationHandler:^(UITextField *field){ field.text=[NSString stringWithUTF8String:title];field.clearButtonMode=UITextFieldViewModeWhileEditing;}];
     __weak UIAlertController *weak=a;
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action){pw_selected(NULL,false,true);}]];

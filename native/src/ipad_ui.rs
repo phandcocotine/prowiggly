@@ -54,3 +54,69 @@ impl App {
         ipad::clear()
     }
 }
+
+// Keep both quantities in thumb reach, including while an eraser is active.
+impl App {
+    fn phone_brush_controls(&mut self, ui: &mut Ui, rect: Rect, editable: bool) {
+        let c = self.ws.colors;
+        let mut diameter = self.ink.radius * 2.;
+        let mut opacity = self.ink.opacity * 100.;
+        let mut changed = false;
+        for (index, (label, v, max, unit)) in [
+            ("Size", &mut diameter, 128., "px"),
+            (
+                if self.erase { "Strength" } else { "Opacity" },
+                &mut opacity,
+                100.,
+                "%",
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let min = if index == 0 { 2. } else { 5. };
+            let x = rect.left() + rect.width() * 0.5 * index as f32;
+            let area =
+                Rect::from_min_size(pos2(x, rect.top()), vec2(rect.width() * 0.5, rect.height()));
+            let r = ui.interact(
+                area,
+                ui.scope_id().with(("phone brush", index)),
+                if editable {
+                    Sense::click_and_drag()
+                } else {
+                    Sense::hover()
+                },
+            );
+            let a = area.shrink2(vec2(11., 4.));
+            if (r.clicked() || r.dragged())
+                && let Some(pt) = r.interact_pointer_pos()
+            {
+                *v = egui::remap_clamp(pt.x, a.x_range(), min..=max).round();
+                changed = true;
+            }
+            r.widget_info(|| egui::WidgetInfo::slider(editable, *v as f64, label));
+            let p = ui.painter();
+            let y = a.bottom() - 7.;
+            let tip = pos2(egui::remap_clamp(*v, min..=max, a.x_range()), y);
+            p.text(a.left_top(), Align2::LEFT_TOP, label, semi(13.), c.text);
+            p.text(
+                a.right_top(),
+                Align2::RIGHT_TOP,
+                format!("{v:.0}{unit}"),
+                semi(13.),
+                c.accent,
+            );
+            p.line_segment(
+                [pos2(a.left(), y), pos2(a.right(), y)],
+                Stroke::new(4., c.edge),
+            );
+            p.line_segment([pos2(a.left(), y), tip], Stroke::new(4., c.accent));
+            p.circle_filled(tip, if r.dragged() { 7. } else { 5. }, c.text);
+        }
+        if changed {
+            self.ink.radius = diameter * 0.5;
+            self.ink.opacity = opacity / 100.;
+            self.remember();
+        }
+    }
+}

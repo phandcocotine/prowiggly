@@ -1,4 +1,11 @@
 use super::*;
+
+fn phone_layout()->bool{
+    #[cfg(target_os="ios")]
+    { crate::ipad_host::phone() }
+    #[cfg(not(target_os="ios"))]
+    { false }
+}
 use annotations::{Kind, Unit};
 use egui::{Align2, Button, Context, FontId, Key, Stroke, Ui, pos2, vec2};
 use serde::{Deserialize, Serialize};
@@ -651,6 +658,11 @@ impl App {
         self.ws.wheel = None;
         if let Some(i) = p.slot() {
             self.ws.panel = None;
+            if phone_layout(){
+                let was_open=self.ws.prefs.panels[i].open && !self.ws.prefs.panels[i].mini;
+                for panel in &mut self.ws.prefs.panels{panel.open=false}
+                if was_open{return}
+            }
             self.ws.prefs.panels[i].open = true;
             self.ws.prefs.panels[i].mini = false;
             self.ws.raise = Some(p);
@@ -1144,8 +1156,8 @@ impl App {
                 .layout(egui::Layout::left_to_right(egui::Align::Center))
         };
         if !self.ws.focus {
-            let narrow = screen.width() < 930. || self.ws.prefs.opt.large;
-            let side = self.ws.prefs.opt.side;
+            let narrow = screen.width() < 930. || self.ws.prefs.opt.large || phone_layout();
+            let side = self.ws.prefs.opt.side && !phone_layout();
             let h = if self.ws.prefs.opt.large {
                 58.
             } else if self.ws.prefs.compact {
@@ -1174,7 +1186,7 @@ impl App {
                 ),
             );
             ui.painter().add(surface(c, false).paint(top));
-            let mut bar = ui.new_child(child(top.shrink2(vec2(12., 3.))));
+            let mut bar = ui.new_child(child(top.shrink2(vec2(if phone_layout(){5.}else{12.}, 3.))));
             if !editable {
                 bar.style_mut().visuals.disabled_alpha = 1.;
                 bar.disable();
@@ -1267,6 +1279,9 @@ impl App {
                     } else {
                         0.
                     };
+                let phone_controls=phone_layout() && screen.height()>screen.width() && !self.notes.active;
+                let controls=if phone_controls{44.}else{0.};
+                let h=h+controls;
                 let y = if self.ws.prefs.top {
                     canvas.min.y += h + 16.;
                     canvas.min.y - h / 2. - 4.
@@ -1286,7 +1301,13 @@ impl App {
                     ),
                 );
                 ui.painter().add(surface(c, false).paint(tray));
-                let mut tray_builder = child(tray.shrink2(vec2(13., 4.)));
+                let mut tools=tray.shrink2(vec2(if phone_layout(){5.}else{13.},4.));
+                if phone_controls{
+                    #[cfg(target_os="ios")]
+                    self.phone_brush_controls(ui,Rect::from_min_size(tools.min,vec2(tools.width(),controls)),editable);
+                    tools.min.y+=controls;
+                }
+                let mut tray_builder = child(tools);
                 if self.ws.prefs.left {
                     tray_builder =
                         tray_builder.layout(egui::Layout::right_to_left(egui::Align::Center));
@@ -1356,7 +1377,7 @@ impl App {
                 self.ws.notice.clone(),
                 FontId::proportional(14.),
                 c.text,
-                510.,
+                510_f32.min((screen.width()-50.).max(100.)),
             );
             let r = Rect::from_center_size(
                 canvas.center_top() + vec2(0., 20. + 10. * toast),

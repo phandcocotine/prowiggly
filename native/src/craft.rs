@@ -495,6 +495,7 @@ impl App {
                 Layers => 380.,
                 _ => 336.,
             };
+            let full=if phone_layout(){f32::min(full,(bounds.width()-2.*PAD).max(150.))}else{full};
             let width = 232. + body * (full + 2. * PAD - 232.);
             let stack = bounds.width() < 1140.
                 && self.ws.shown(Color)
