@@ -4,7 +4,7 @@ Development build for iOS and iPadOS 16 or later. This target uses the same Rust
 
 ## Install on iPhone or iPad
 
-Download the universal unsigned IPA from [Releases](https://github.com/phandcocotine/prowiggly/releases/latest) and follow the [installation guide](../README.md#iphone-and-ipad). For CI artifacts, extract the outer GitHub ZIP once and leave the IPA intact.
+The 0.1.1 update is available as source for both Apple devices. The earlier 0.1.0 IPA lacks the latest parser fixes. Use the Xcode setup below for 0.1.1. See the [installation guide](../README.md#iphone-and-ipad) for signing and backup information.
 
 In portrait, use the top bar to save, undo, redo or show layers and the timeline. Drag the two tracks above the brush bar to change size and opacity. Tap the wave in the brush bar to switch on wiggle. In landscape, tap the brush size for detailed controls.
 
@@ -25,8 +25,6 @@ open ProWiggly.xcodeproj
 
 Select the ProWiggly scheme and an iPhone or iPad destination. Use Run to draw or Test to run the interaction tests. The simulator uses Core Animation and the CPU renderer by default. Devices request Metal with a CPU fallback if adapter setup fails. Set PROWIGGLY_CPU=1 in the Xcode scheme to force software presentation or PROWIGGLY_METAL=1 to try Metal in Simulator. Test Pencil pressure, tilt, palm rejection, latency and sustained memory use on real hardware.
 
-A simulator build downloaded from the private Apple workflow runs only in an Apple Silicon simulator. Unzip the downloaded artifact and its inner ZIP, then drag ProWiggly.app onto a running simulator. A simulator app cannot be installed on a physical iPad.
-
 ## Run on your own Apple device
 
 Choose an Apple development team under Signing & Capabilities and a bundle identifier registered to your team. Select your connected device as the destination and run the app from Xcode. Use Developer Mode on the device when requested by Xcode. Keep signing certificates and provisioning profiles outside Git.
@@ -39,4 +37,4 @@ Save writes a PWG project under **Files → On My iPhone (or On My iPad) → Pro
 
 Time-lapse is local to this installation. Export the video before moving artwork. Recordings can include earlier, subsequently erased edits. Pause or clear them from the document menu.
 
-The Apple workflow tests an iPhone by default. Choose the tablet option when running it manually to test iPad. It runs on pushes to `main` and `ipad`. It does not sign or distribute an App Store or TestFlight build.
+Run the interaction tests in Xcode on both an iPhone and an iPad simulator before distributing a device build. Verify saving, reopening and Photos access on hardware before relying on a new build.

@@ -2,7 +2,7 @@
 license = "MIT"
 publish = false
 name = "prowiggly-windows"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 
 [dependencies]
@@ -23,7 +23,7 @@ hardware = ["dep:prowiggly-gpu"]
 version = "=1.0.228"
 features = ["derive"]
 [dependencies.serde_json]
-version = "=1.0.154"
+version = "=1.0.157"
 
 [dependencies.image]
 version="=0.25.10"
@@ -55,11 +55,11 @@ version="=0.12.0"
 default-features=false
 features=["std","simd"]
 [dependencies.zip]
-version="=4.6.1"
+version="=9.10.0"
 default-features=false
 features=["deflate-flate2"]
 [dependencies.plist]
-version="=1.8.0"
+version="=1.11.0"
 features=["enable_unstable_features_that_may_break_with_minor_version_bumps"]
 default-features=false
 [dependencies.flate2]

@@ -45,7 +45,7 @@ fn archive(bytes: &[u8], job: &TransferProgress) -> ResultT<Members> {
     for i in 0..count {
         job.check()?;
         let file = z.by_index(i).map_err(msg)?;
-        let name = file.name().to_string();
+        let name = file.name().map_err(msg)?.into_owned();
         let path = name.trim_end_matches('/');
         if file.encrypted()
             || file.is_symlink()

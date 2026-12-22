@@ -1,7 +1,5 @@
 name: iPad
 on:
-  push:
-    branches: [ipad, main]
   workflow_dispatch:
     inputs:
       tablet:

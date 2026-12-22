@@ -6,15 +6,15 @@ Draw still and wiggly strokes on the same canvas, or animate by hand with a fram
 
 ## Choose your download
 
-Open **Assets** on the release page. Sign in to GitHub if the repository is private. Keep a backup of your editable PWG files before updating.
+**0.1.1 is an early Windows release.** It updates the parsers used for documents and imported brushes. Upgrade before opening files from other people. Keep a backup of your editable PWG files before updating.
 
-| Device | File for 0.1.0 | Installation |
+| Device | Current version | Installation |
 | --- | --- | --- |
-| Windows 10 or 11, x64 | `ProWiggly-v0.1.0-Windows-x64.zip` | [Extract and run](#windows) |
-| iPhone with iOS 16 or later | `ProWiggly-v0.1.0-iPhone-iPad-unsigned.ipa` | [Sign and install](#iphone-and-ipad) |
-| iPad with iPadOS 16 or later | Same IPA as iPhone | [Sign and install](#iphone-and-ipad) |
+| Windows 10 or 11, x64 | `ProWiggly-v0.1.1-Windows-x64.zip` | [Extract and run](#windows) |
+| iPhone with iOS 16 or later | 0.1.1 source | [Build and sign on a Mac](#iphone-and-ipad) |
+| iPad with iPadOS 16 or later | 0.1.1 source | [Build and sign on a Mac](#iphone-and-ipad) |
 
-Both downloads are unsigned. Compare your download with **SHA256SUMS.txt** before installation. In PowerShell, run `Get-FileHash .\ProWiggly-v0.1.0-Windows-x64.zip -Algorithm SHA256` or substitute the IPA filename. The automatic source archives are for development.
+Under **Assets**, download the Windows ZIP and **SHA256SUMS.txt**. The executable is unsigned and Windows may show a warning. In PowerShell, run `Get-FileHash .\ProWiggly-v0.1.1-Windows-x64.zip -Algorithm SHA256` and compare the result with the checksum before extracting. If the values differ, discard the download. The automatic source archives are for development.
 
 ### Windows
 
@@ -24,11 +24,11 @@ Use an up-to-date graphics driver. DirectX 12 is the default. If the canvas fail
 
 ### iPhone and iPad
 
-The IPA is a device build for personal testing. Opening it on the device alone will not install it. You need a computer and a development signature. There is no App Store or TestFlight download.
+For the current fixes, [build and sign 0.1.1 in Xcode](ipad/README.md#run-on-your-own-apple-device). This version has no prebuilt IPA. The older 0.1.0 IPA lacks the parser updates. Avoid opening untrusted documents or brushes with older builds. Back up your projects outside the app before updating or removing it. There is no App Store or TestFlight download.
 
-**From a Windows PC**
+**From a Windows PC with an unsigned device IPA**
 
-1. Download the IPA to your PC and leave it intact. [Sideloadly](https://sideloadly.io/) is a third-party signing option. Review its current Windows requirements and privacy policy before deciding to use it. Its Windows instructions call for the standalone web versions of iTunes and iCloud. If you see an Anisette error, check those components first.
+1. Use a trusted device IPA built from the current source. [Sideloadly](https://sideloadly.io/) is a third-party signing option. Review its Windows requirements and privacy policy before deciding to use it.
 2. Connect your unlocked iPhone or iPad by USB. Trust your own computer when prompted. Select the device in Sideloadly, drag in the IPA and choose Apple ID signing.
 3. Click **Start**. Only provide credentials to a signing application you trust. Never share passwords, verification codes, signing keys or device identifiers in issues or screenshots.
 4. If you see **Untrusted Developer**, open **Settings → General → VPN & Device Management**. Under **Developer App**, verify the account matches your own, then trust it and follow the prompts. Stay online for verification.
@@ -129,10 +129,10 @@ From the same shell with `CARGO_TARGET_DIR` set as above, run the following comm
 cargo rustc --release --locked --manifest-path native/Cargo.toml --bin ProWiggly -- -C target-feature=+crt-static -C strip=symbols
 ```
 
-The executable is `target\release\ProWiggly.exe`. Package it with `README.md`, `LICENSE` and `THIRD-PARTY-NOTICES.txt`. Refresh notices if dependencies change. The [Windows workflow](.github/workflows/windows.yml) runs the model and native tests and produces a downloadable build artifact.
+The executable is `target\release\ProWiggly.exe`. Package it with `README.md`, `LICENSE`, `SECURITY.md` and `THIRD-PARTY-NOTICES.txt`. Refresh notices if dependencies change. Builds and tests run locally.
 
 ## Feedback and license
 
-When reporting a problem, include your OS version, device model, input method and steps to reproduce it. Remove private paths from logs and share only files you have permission to distribute.
+When reporting a problem, include your OS version, device model, input method and steps to reproduce it. Remove private paths from logs and share only files you have permission to distribute. For security concerns, follow [the security policy](SECURITY.md).
 
 ProWiggly is available under the [MIT License](LICENSE). Bundled third-party software and fonts retain their [own terms](THIRD-PARTY-NOTICES.txt).
