@@ -92,6 +92,41 @@ impl Publication {
     }
 }
 impl App {
+    #[cfg(target_os = "ios")]
+    fn quick_picture(&mut self, ctx: &Context) {
+        if self.ws.publish.job.is_some() {
+            self.status = "Another export is in progress".into();
+            return;
+        }
+        self.finish_pending();
+        let doc = self.doc.snapshot();
+        let sample = prowiggly_engine::FrameSample {
+            authored: self.shown_frame,
+            motion: self.frame,
+            wiggle: self.export_wiggle,
+            rest: false,
+        };
+        let (tx, result) = std::sync::mpsc::channel();
+        match std::thread::Builder::new()
+            .name("Save to Photos".into())
+            .spawn(move || {
+                let _ = tx.send(crate::ipad::photos("png", |path| {
+                    crate::files::publish_png(path, &doc, sample, || Ok(()))
+                }));
+            }) {
+            Ok(_) => {
+                self.ws.publish.job = Some(ExportTask {
+                    state: Default::default(),
+                    result,
+                    total: 1,
+                });
+                self.status = "Saving to Photos…".into();
+                ctx.request_repaint();
+            }
+            Err(e) => self.status = e.to_string(),
+        }
+    }
+    #[cfg(not(target_os = "ios"))]
     fn quick_picture(&mut self, ctx: &Context) {
         self.finish_pending();
         let mut opt = media::Options::still(&self.doc, self.notes.data.resolution());
@@ -102,12 +137,7 @@ impl App {
         self.status = match ExportTarget::gallery(&self.artwork_name(), "png")
             .and_then(|file| self.ws.publish.start(&self.doc, opt, file, ctx))
         {
-            Ok(()) => if cfg!(target_os = "ios") {
-                "Saving to Photos…"
-            } else {
-                "Saving to Pictures…"
-            }
-            .into(),
+            Ok(()) => "Saving to Pictures…".into(),
             Err(e) => e,
         };
     }

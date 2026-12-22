@@ -119,7 +119,7 @@ extension DrawingTests {
         point(0.25,336/h).tap()
         sleep(1)
         shot("Paper")
-        point(0.45,0.50+30/h).tap()
+        point(0.45,0.50+78/h).tap()
         sleep(2)
         shot("Textured")
         point(0.10,top).tap()
@@ -127,8 +127,10 @@ extension DrawingTests {
         point(0.25,310/h).tap()
         let system = XCUIApplication(bundleIdentifier:"com.apple.springboard")
         let allow = system.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Allow'")).firstMatch
-        if allow.waitForExistence(timeout:8) { allow.tap() }
-        sleep(4)
+        if allow.waitForExistence(timeout:15) { allow.tap() }
+        // First use can start the Photos daemon after consent. Leave the
+        // app running until PhotoKit has time to commit on a cold simulator.
+        sleep(18)
         shot("PhotoExport")
         XCTAssertEqual(app.state,.runningForeground)
     }

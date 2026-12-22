@@ -48,6 +48,9 @@ pub fn photos(
     encode(&path)?;
     let result = unsafe { pw_add_to_photos(name.as_ptr()) };
     let _ = std::fs::remove_file(path);
+    if result != 0 {
+        crate::desktop::log(&format!("Photos failed {ext} (status {result})"));
+    }
     match result {
         0 => {
             crate::desktop::log(&format!("Photos saved {ext}"));
