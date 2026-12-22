@@ -5,9 +5,9 @@ use std::{
 };
 mod brush;
 pub use brush::*;
+mod paper;
 pub mod profiles;
 mod studio;
-mod paper;
 pub use paper::Paper;
 mod timeline;
 pub mod tools;
@@ -22,7 +22,7 @@ pub const TILE_BYTES: usize = (TILE * TILE * 4) as usize;
 const MAX_TILES: usize = 512;
 pub type TileMap = BTreeMap<(u32, u32), Arc<Vec<u8>>>;
 const MAX_DABS: usize = 32_768;
-pub const MAX_BRUSH_SAMPLES:usize=32768;
+pub const MAX_BRUSH_SAMPLES: usize = 32768;
 const HISTORY_BYTES: usize = 64 << 20;
 const LEGACY_MAGIC: &[u8; 4] = b"PWG1";
 const TIMING_MAGIC: &[u8; 4] = b"PWG2";
@@ -230,6 +230,9 @@ impl BrushVariation {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Stroke {
+    // Retain the surface used at pen-down, independent of later paper changes.
+    #[serde(default, skip_serializing_if = "Paper::plain")]
+    pub paper: Paper,
     #[serde(skip)]
     pub recipe: Option<Arc<Recipe>>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -270,7 +273,15 @@ impl Stroke {
     }
     pub fn dabs_for_pose(&self, pose: u32, rest: bool) -> Vec<Dab> {
         let mut marks = match &self.recipe {
-            Some(r) => stamps(&self.samples, self.brush, r.clone(), self.seed, self.erase),
+            Some(r) => brush::build_marks(
+                &self.samples,
+                self.brush,
+                r.clone(),
+                self.seed,
+                self.erase,
+                false,
+                self.paper,
+            ),
             None => dabs(&self.samples, self.brush, self.seed, self.erase),
         };
         if rest {
@@ -761,6 +772,18 @@ impl Document {
         if self.mask_target == Some(layer) && target.style.masked {
             return self.paint_mask(i, &dabs(&samples, brush, seed, erase));
         }
+        if !erase && !self.paper().plain() {
+            return self.paint_recipe(
+                layer,
+                samples,
+                brush,
+                brush::surface_tip(brush),
+                seed,
+                false,
+                None,
+                amount,
+            );
+        }
         if erase && target.style.alpha {
             return Err("Turn off alpha lock to erase".into());
         }
@@ -771,6 +794,7 @@ impl Document {
             return self.retain_stroke(
                 i,
                 Stroke {
+                    paper: Paper::None,
                     recipe: None,
                     atop: target.style.alpha,
                     id,
@@ -819,9 +843,22 @@ impl Document {
         {
             return Err("Line Boil needs a painting layer and valid stroke".into());
         }
+        if !self.paper().plain() && self.mask_target != Some(layer) {
+            return self.paint_recipe(
+                layer,
+                samples,
+                brush,
+                brush::surface_tip(brush),
+                seed,
+                false,
+                None,
+                amount,
+            );
+        }
         self.retain_stroke(
             i,
             Stroke {
+                paper: Paper::None,
                 recipe: None,
                 atop: self.layers[i].style.alpha,
                 id: self.next_id,
@@ -851,9 +888,22 @@ impl Document {
             return Err("Animated brush exceeds supported parameter bounds".into());
         }
         variation.validate(self.frames)?;
+        if !self.paper().plain() && self.mask_target != Some(layer) {
+            return self.paint_recipe(
+                layer,
+                samples,
+                brush,
+                brush::surface_tip(brush),
+                seed,
+                false,
+                Some(variation),
+                0.,
+            );
+        }
         self.retain_stroke(
             i,
             Stroke {
+                paper: Paper::None,
                 recipe: None,
                 atop: self.layers[i].style.alpha,
                 id: self.next_id,
@@ -1003,6 +1053,17 @@ impl Document {
         variation: Option<BrushVariation>,
         sample: FrameSample,
     ) -> Vec<Dab> {
+        if !erase && !self.paper().plain() && self.mask_target.is_none() {
+            return self.recipe_preview(
+                samples,
+                brush,
+                brush::surface_tip(brush),
+                seed,
+                false,
+                variation,
+                sample,
+            );
+        }
         let mut marks = dabs(samples, brush, seed, erase);
         if let Some(variation) = variation.filter(|_| sample.wiggle && !sample.rest) {
             variation.apply(

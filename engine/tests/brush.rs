@@ -449,3 +449,121 @@ fn long_gesture_round_trip_and_grouped_undo() {
     let f = FrameSample::legacy(4, false);
     assert!(saved.render_sample(f, None) == d.render_sample(f, None));
 }
+
+fn surface_trace(pressure: f32) -> Vec<Sample> {
+    [8., 128., 240., 314.]
+        .into_iter()
+        .enumerate()
+        .map(|(i, x)| Sample {
+            x,
+            y: 36.,
+            pressure,
+            time: i as u32 * 100,
+        })
+        .collect()
+}
+
+#[test]
+fn tooth_affects_pigment_without_the_background_and_builds_in_passes() {
+    let b = Brush {
+        radius: 22.,
+        opacity: 1.,
+        spacing: 1.,
+        ..ink()
+    };
+    let draw = |doc: &mut Document, pressure| {
+        doc.paint_recipe(
+            1,
+            surface_trace(pressure),
+            b,
+            Default::default(),
+            27,
+            false,
+            None,
+            0.,
+        )
+        .unwrap();
+    };
+    let coverage = |d: &Document| -> Vec<u8> {
+        let image = d.render(0, true);
+        (22..300).map(|x| image[(36 * 320 + x) * 4 + 3]).collect()
+    };
+    let mut profiles = Vec::new();
+    for paper in Paper::ALL {
+        let mut d = Document::new(320, 72);
+        d.set_surface(paper, false).unwrap();
+        let mut heavy = d.snapshot();
+        draw(&mut d, 0.38);
+        draw(&mut heavy, 0.94);
+        let light = coverage(&d);
+        let dark = coverage(&heavy);
+        if paper == Paper::None {
+            assert!(light.iter().all(|v| *v >= 254));
+        } else {
+            assert!(light.iter().any(|v| *v < 80), "{paper:?}");
+            assert!(light.iter().any(|v| *v > 210));
+            assert!(dark.iter().zip(&light).filter(|(a, b)| a > b).count() > 40);
+            draw(&mut d, 0.38);
+            assert!(coverage(&d).iter().zip(&light).any(|(a, b)| a > b));
+            assert!(d.undo());
+            assert_eq!(coverage(&d), light);
+            let image = d.render(0, true);
+            d.set_paper(Paper::None).unwrap();
+            assert_eq!(image, d.render(0, true));
+            d.paint_recipe(
+                1,
+                surface_trace(1.),
+                b,
+                Default::default(),
+                27,
+                true,
+                None,
+                0.,
+            )
+            .unwrap();
+            assert!(coverage(&d).iter().all(|v| *v == 0));
+        }
+        assert!(!profiles.contains(&light));
+        profiles.push(light);
+    }
+}
+
+#[test]
+fn paper_wiggle_live_commit_reopen_and_switch_match() {
+    let mut d = Document::new(320, 72);
+    d.set_surface(Paper::Cotton, false).unwrap();
+    let mut cache = PoseCache::default();
+    let b = Brush {
+        radius: 16.,
+        ..ink()
+    };
+    let r = Arc::new(Recipe {
+        depth: 0.32,
+        ..Default::default()
+    });
+    let samples = surface_trace(0.66);
+    let wig = Some(BrushVariation::default());
+    let mut expected = vec![];
+    for i in [0, 4, 8] {
+        let f = FrameSample::legacy(i, false);
+        let marks = d.recipe_preview(&samples, b, r.clone(), 34, false, wig, f);
+        let live = d
+            .prepare_brush_layers(&mut cache, f, Some((1, &marks)))
+            .unwrap()
+            .unwrap();
+        expected.push(live.render(i, false));
+    }
+    assert_ne!(expected[0], expected[1]);
+    d.paint_recipe(1, samples, b, r, 34, false, wig, 0.)
+        .unwrap();
+    d.set_surface(Paper::Linen, false).unwrap();
+    let opened = Document::decode(&d.encode().unwrap()).unwrap();
+    for (i, image) in [0, 4, 8].into_iter().zip(expected) {
+        let held = opened
+            .prepare_brush_layers(&mut cache, FrameSample::legacy(i, false), None)
+            .unwrap()
+            .unwrap();
+        assert!(opened.render(i, false) == image);
+        assert!(held.render(i, false) == image);
+    }
+}

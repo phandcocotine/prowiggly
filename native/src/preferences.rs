@@ -124,7 +124,7 @@ impl App {
         let rect = ctx.content_rect();
         let (width, height, title) = match s {
             Studio => (1090., 666., "Brush Studio"),
-            Paper => (338., 350., "Canvas texture"),
+            Paper => (360., 404., "Canvas texture"),
             Timelapse => (548., 504., "Time-lapse"),
             Publish => (864., 638., "Export artwork"),
             Guide => (864., 638., "Keyboard shortcuts"),
