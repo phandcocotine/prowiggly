@@ -7,6 +7,8 @@ mod brush;
 pub use brush::*;
 pub mod profiles;
 mod studio;
+mod paper;
+pub use paper::Paper;
 mod timeline;
 pub mod tools;
 pub mod vector;

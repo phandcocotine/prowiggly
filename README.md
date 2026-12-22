@@ -24,7 +24,9 @@ Use 64-bit Windows 10 or 11 with an up-to-date graphics driver. DirectX 12 is th
 3. Press **U** to enable wiggle for new strokes on a regular paint layer. Draw another mark and watch it move. **W** pauses or resumes live wiggle preview. The artwork keeps its motion settings.
 4. For hand-drawn animation, press **F6** to expand the timeline. Add or duplicate a frame, draw a change and use **Shift+Space** to play. Wiggle poses never add frames to the timeline.
 5. Save the editable **.pwg** original with **Ctrl+S**. Use **Ctrl+Shift+S** to save under another name. The W beside the document title opens the file menu and recent artwork gallery.
-6. Press **Ctrl+Shift+E** to preview an export. Use PNG for a still image, GIF or APNG for a loop, or MP4 for video. Toggle wiggle in the export settings independently of live preview.
+6. Click the **W** beside the document title and choose **Canvas texture**. Fine paper, Watercolor, Kraft paper and Linen canvas add a locked background across all frames. Select **No texture** to remove it and restore transparent areas. Save a PWG to keep the texture editable.
+7. Choose **W → Save to Pictures** for a PNG of the current frame. Copies go to **Pictures → ProWiggly**. Repeat exports get numbered filenames. **Export artwork** and **Time-lapse** offer the same destination for other formats.
+8. Press **Ctrl+Shift+E** to preview an export. Use PNG for a still image, GIF or APNG for a loop, or MP4 for video. Toggle wiggle in the export settings independently of live preview.
 
 ## Watch your painting take shape
 

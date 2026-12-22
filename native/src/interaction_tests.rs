@@ -23,6 +23,30 @@ fn hit(a: &mut App, key: Key, m: egui::Modifiers) {
     a.keys_input(&Context::default(), &mut raw(key, m, false))
 }
 #[test]
+fn paper_and_pictures_preserve_the_editable_document() {
+    let mut a = app();
+    let ctx = Context::default();
+    a.run("paper", &ctx);
+    assert!(a.ws.ctrl.sheet == Some(SheetUi::Paper));
+    a.ws.close_sheet();
+    a.doc.set_paper(prowiggly_engine::Paper::Kraft).unwrap();
+    let id = a.doc.content_id();
+    let file = std::env::temp_dir().join(format!("pw-paper-{}.png", std::process::id()));
+    let opt = media::Options::still(&a.doc, None);
+    a.ws.publish.start(&a.doc, opt.clone(), file.clone(), &ctx).unwrap();
+    assert!(a.ws.publish.start(&a.doc, opt, file.clone(), &ctx).is_err());
+    assert_eq!(a.doc.content_id(),id);
+    assert!(a.doc.undo());
+    a.ws.publish.job.take().unwrap().result.recv_timeout(std::time::Duration::from_secs(15)).unwrap().unwrap();
+    let image = image::open(&file).unwrap().to_rgba8();
+    let pixels = image.get_pixel(0,0).0;
+    assert_eq!(pixels[3],255);
+    assert!(pixels[0] > pixels[2]);
+    std::fs::remove_file(file).unwrap();
+    assert!(a.doc.redo());
+    assert_eq!(a.doc.content_id(),id);
+}
+#[test]
 fn action_contracts() {
     let map = Keymap::default();
     let mut ids = std::collections::HashSet::new();

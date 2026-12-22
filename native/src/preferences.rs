@@ -124,6 +124,7 @@ impl App {
         let rect = ctx.content_rect();
         let (width, height, title) = match s {
             Studio => (1090., 666., "Brush Studio"),
+            Paper => (338., 350., "Canvas texture"),
             Timelapse => (548., 504., "Time-lapse"),
             Publish => (864., 638., "Export artwork"),
             Guide => (864., 638., "Keyboard shortcuts"),
@@ -203,6 +204,7 @@ impl App {
                         Settings => self.settings_ui(ui),
                         Publish => self.publish_ui(ui),
                         Timelapse => self.timelapse_ui(ui),
+                        Paper => self.paper_ui(ui),
                         Studio => self.brush_editor(ui),
                         _ => self.document_dialog(ui, s, first),
                     }

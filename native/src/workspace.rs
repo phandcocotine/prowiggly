@@ -27,6 +27,7 @@ include!("stack_ui.rs");
 include!("publish_ui.rs");
 include!("timelapse_ui.rs");
 include!("preferences.rs");
+include!("paper_ui.rs");
 include!("documents.rs");
 include!("brush_book.rs");
 include!("exchange.rs");

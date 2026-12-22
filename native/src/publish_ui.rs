@@ -23,7 +23,54 @@ struct Publication {
     recommend: Option<Format>,
     last: String,
 }
+impl Publication {
+    fn start(
+        &mut self,
+        doc: &Document,
+        options: media::Options,
+        file: PathBuf,
+        ctx: &Context,
+    ) -> Result<(), String> {
+        if self.job.is_some() {
+            return Err("Another export is in progress".into());
+        }
+        let total = options.plan(doc)?.frames;
+        let snap = doc.snapshot();
+        let state = Arc::new(media::Progress::default());
+        let progress = state.clone();
+        let (tx, result) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name("artwork export".into())
+            .spawn(move || {
+                let _ = tx.send(media::publish(&snap, &options, &file, &progress));
+            })
+            .map_err(|e| e.to_string())?;
+        self.job = Some(ExportTask {
+            state,
+            result,
+            total,
+        });
+        self.last.clear();
+        self.playing = false;
+        ctx.request_repaint();
+        Ok(())
+    }
+}
 impl App {
+    fn quick_picture(&mut self, ctx: &Context) {
+        self.finish_pending();
+        let mut opt = media::Options::still(&self.doc, self.notes.data.resolution());
+        opt.first = self.shown_frame.min(self.doc.authored_count() - 1);
+        opt.last = opt.first;
+        opt.pose = self.frame.min(self.doc.frames - 1);
+        opt.wiggle = self.export_wiggle;
+        self.status = match desktop::picture_path(&self.artwork_name(), "png")
+            .and_then(|file| self.ws.publish.start(&self.doc, opt, file, ctx))
+        {
+            Ok(()) => "Saving to Pictures…".into(),
+            Err(e) => e,
+        };
+    }
     pub(super) fn open_publish(&mut self) {
         self.ws.show_sheet(SheetUi::Publish);
         let p = &mut self.ws.publish;
@@ -122,6 +169,7 @@ impl App {
             return;
         }
         let c = self.ws.colors;
+        let title = self.artwork_name();
         let d = &self.doc;
         let p = &mut self.ws.publish;
         let Some(mut o) = p.opt.clone() else {
@@ -469,7 +517,20 @@ impl App {
                     ui.colored_label(c.accent, e);
                 }
                 ui.horizontal_wrapped(|ui| {
-                    field(ui, &mut p.dest, "New local destination", w - 254., false);
+                    let pictures = ui
+                        .add_enabled(
+                            plan.is_ok(),
+                            Button::new("Save to Pictures").min_size(vec2(128., 36.)),
+                        )
+                        .on_hover_text("Save a new copy to Pictures → ProWiggly")
+                        .clicked();
+                    field(
+                        ui,
+                        &mut p.dest,
+                        "New local destination",
+                        (w - 394.).max(120.),
+                        false,
+                    );
                     if ui.button("Browse…").clicked() {
                         let name = Path::new(&p.dest)
                             .file_name()
@@ -490,41 +551,29 @@ impl App {
                             Err(e) => p.last = e,
                         }
                     }
-                    if ui
-                        .add_enabled(
-                            plan.is_ok(),
-                            Button::new(
-                                egui::RichText::new(format!("Export {}", o.kind.label()))
-                                    .font(semi(14.))
-                                    .color(c.bar),
+                    if pictures
+                        || ui
+                            .add_enabled(
+                                plan.is_ok(),
+                                Button::new(
+                                    egui::RichText::new(format!("Export {}", o.kind.label()))
+                                        .font(semi(14.))
+                                        .color(c.bar),
+                                )
+                                .fill(c.accent)
+                                .min_size(vec2(125., 36.)),
                             )
-                            .fill(c.accent)
-                            .min_size(vec2(125., 36.)),
-                        )
-                        .clicked()
+                            .clicked()
                     {
-                        let snap = d.snapshot();
-                        let file = PathBuf::from(&p.dest);
-                        let opt = o.clone();
-                        let state = Arc::new(media::Progress::default());
-                        let progress = state.clone();
-                        let (tx, rx) = std::sync::mpsc::channel();
-                        match std::thread::Builder::new()
-                            .name("artwork export".into())
-                            .spawn(move || {
-                                let _ = tx.send(media::publish(&snap, &opt, &file, &progress));
-                            }) {
-                            Ok(_) => {
-                                p.job = Some(ExportTask {
-                                    state,
-                                    result: rx,
-                                    total: plan.unwrap().frames,
-                                });
-                                p.last.clear();
-                                p.playing = false;
-                                ui.ctx().request_repaint()
-                            }
-                            Err(e) => p.last = e.to_string(),
+                        let target = if pictures {
+                            desktop::picture_path(&title, o.kind.ext())
+                        } else {
+                            Ok(PathBuf::from(&p.dest))
+                        };
+                        if let Err(e) =
+                            target.and_then(|file| p.start(d, o.clone(), file, ui.ctx()))
+                        {
+                            p.last = e;
                         }
                     }
                 });

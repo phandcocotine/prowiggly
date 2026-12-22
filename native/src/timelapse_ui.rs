@@ -31,6 +31,7 @@ impl App {
     }
     fn replay_controls(&mut self, ui: &mut Ui) {
         let c = self.ws.colors;
+        let title = self.artwork_name();
         let replay = &mut self.ws.replay;
         let p = &mut self.ws.publish;
         let reel = &self.lapse.reel;
@@ -200,24 +201,35 @@ impl App {
             });
         } else {
             ui.horizontal_wrapped(|ui| {
-                if ui
-                    .add_enabled(!busy, Button::new("Export MP4…").fill(c.selection))
-                    .clicked()
+                let pictures = ui
+                    .add_enabled(!busy, Button::new("Save to Pictures"))
+                    .clicked();
+                if pictures
+                    || ui
+                        .add_enabled(!busy, Button::new("Export MP4…").fill(c.selection))
+                        .clicked()
                 {
                     replay.playing = None;
                     let name = Path::new(&self.path)
                         .file_stem()
                         .unwrap_or_default()
                         .to_string_lossy();
-                    match desktop::choose(
-                        Picker::Output("mp4"),
-                        &self.desk.locations.output,
-                        &format!("{name}-timelapse.mp4"),
-                    ) {
+                    let target = if pictures {
+                        desktop::picture_path(&format!("{title}-timelapse"), "mp4").map(Some)
+                    } else {
+                        desktop::choose(
+                            Picker::Output("mp4"),
+                            &self.desk.locations.output,
+                            &format!("{name}-timelapse.mp4"),
+                        )
+                    };
+                    match target {
                         Ok(Some(file)) => {
-                            self.desk.locations.output =
-                                file.parent().unwrap_or(Path::new("")).into();
-                            self.desk.locations.store(&self.desk.root);
+                            if !pictures {
+                                self.desk.locations.output =
+                                    file.parent().unwrap_or(Path::new("")).into();
+                                self.desk.locations.store(&self.desk.root);
+                            }
                             let speed = replay.speed;
                             let reel = reel.clone();
                             let state = Arc::new(media::Progress::default());

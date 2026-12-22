@@ -7,6 +7,80 @@ use windows_sys::Win32::UI::{
     Controls::Dialogs::*, Input::KeyboardAndMouse::GetActiveWindow, WindowsAndMessaging::*,
 };
 
+#[cfg(windows)]
+fn pictures_folder() -> Result<PathBuf, String> {
+    use windows_sys::Win32::UI::Shell::{FOLDERID_Pictures, SHGetKnownFolderPath};
+    let mut raw = std::ptr::null_mut();
+    // The Shell resolves redirected folders too. Its UTF-16 buffer is owned
+    // by the caller and must be released even if the lookup fails.
+    unsafe {
+        let hr = SHGetKnownFolderPath(&FOLDERID_Pictures, 0, std::ptr::null_mut(), &mut raw);
+        let result = if hr < 0 || raw.is_null() {
+            Err("Cannot locate Pictures. Use Export artwork to choose a folder.".into())
+        } else {
+            use std::os::windows::ffi::OsStringExt;
+            let path = windows::core::PWSTR(raw);
+            let wide = path.as_wide();
+            Ok(PathBuf::from(std::ffi::OsString::from_wide(wide)))
+        };
+        windows::Win32::System::Com::CoTaskMemFree(Some(raw.cast()));
+        result
+    }
+}
+#[cfg(not(windows))]
+fn pictures_folder() -> Result<PathBuf, String> {
+    std::env::var_os("HOME")
+        .map(|h| PathBuf::from(h).join("Pictures"))
+        .ok_or_else(|| "Cannot locate Pictures".into())
+}
+pub fn picture_path(name: &str, ext: &str) -> Result<PathBuf, String> {
+    next_picture(&pictures_folder()?.join("ProWiggly"), name, ext)
+}
+fn next_picture(folder: &std::path::Path, name: &str, ext: &str) -> Result<PathBuf, String> {
+    let clean: String = name
+        .chars()
+        .take(80)
+        .map(|ch| {
+            if ch.is_control() || r#"<>:"/\|?*"#.contains(ch) {
+                '_'
+            } else {
+                ch
+            }
+        })
+        .collect();
+    let stem = clean.trim_matches([' ', '.']);
+    let stem = if stem.is_empty() { "Untitled" } else { stem };
+    std::fs::create_dir_all(folder).map_err(|e| format!("Cannot create Pictures folder: {e}"))?;
+    for n in 1..=10000 {
+        let suffix = if n == 1 {
+            String::new()
+        } else {
+            format!(" ({n})")
+        };
+        let path = folder.join(format!("ProWiggly - {stem}{suffix}.{ext}"));
+        if !path.try_exists().map_err(|e| e.to_string())? {
+            return Ok(path);
+        }
+    }
+    Err("Too many copies. Choose another name in Export artwork.".into())
+}
+
+#[cfg(test)]
+#[test]
+fn pictures_names_are_bounded_and_do_not_replace_earlier_copies() {
+    let root = std::env::temp_dir().join(format!("pictures-test-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    let first = next_picture(&root, "../sketch?:🖌", "png").unwrap();
+    assert_eq!(first.parent(), Some(root.as_path()));
+    assert!(!first.file_name().unwrap().to_string_lossy().contains('?'));
+    std::fs::write(&first, b"first").unwrap();
+    let second = next_picture(&root, "../sketch?:🖌", "png").unwrap();
+    assert!(second.ends_with("ProWiggly - _sketch__🖌 (2).png"));
+    assert_eq!(std::fs::read(&first).unwrap(), b"first");
+    std::fs::remove_file(first).unwrap();
+    std::fs::remove_dir(root).unwrap();
+}
+
 pub fn home() -> PathBuf {
     if let Some(p) = std::env::var_os("PROWIGGLY_PREFS") {
         return PathBuf::from(p).with_extension("desktop");
