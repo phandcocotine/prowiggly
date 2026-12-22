@@ -31,6 +31,7 @@ impl App {
     }
     fn replay_controls(&mut self, ui: &mut Ui) {
         let c = self.ws.colors;
+        let title = self.artwork_name();
         let replay = &mut self.ws.replay;
         let p = &mut self.ws.publish;
         let reel = &self.lapse.reel;
@@ -200,27 +201,33 @@ impl App {
             });
         } else {
             ui.horizontal_wrapped(|ui| {
-                let photos = cfg!(target_os="ios") && ui.add_enabled(!busy, Button::new("Save to Photos")).clicked();
-                if photos || ui
-                    .add_enabled(!busy, Button::new("Export MP4…").fill(c.selection))
-                    .clicked()
+                let pictures = ui.add_enabled(!busy, Button::new(GALLERY_ACTION)).clicked();
+                if pictures
+                    || ui
+                        .add_enabled(!busy, Button::new("Export MP4…").fill(c.selection))
+                        .clicked()
                 {
                     replay.playing = None;
                     let name = Path::new(&self.path)
                         .file_stem()
                         .unwrap_or_default()
                         .to_string_lossy();
-                    let target = if photos { Ok(Some(PathBuf::new())) } else { desktop::choose(
-                        Picker::Output("mp4"),
-                        &self.desk.locations.output,
-                        &format!("{name}-timelapse.mp4"),
-                    ) };
+                    let target = if pictures {
+                        ExportTarget::gallery(&format!("{title}-timelapse"), "mp4").map(Some)
+                    } else {
+                        desktop::choose(
+                            Picker::Output("mp4"),
+                            &self.desk.locations.output,
+                            &format!("{name}-timelapse.mp4"),
+                        )
+                        .map(|path| path.map(|file| {
+                            self.desk.locations.output = file.parent().unwrap_or(Path::new("")).into();
+                            self.desk.locations.store(&self.desk.root);
+                            ExportTarget::File(file)
+                        }))
+                    };
                     match target {
                         Ok(Some(file)) => {
-                            if !photos {
-                                self.desk.locations.output = file.parent().unwrap_or(Path::new("")).into();
-                                self.desk.locations.store(&self.desk.root);
-                            }
                             let speed = replay.speed;
                             let reel = reel.clone();
                             let state = Arc::new(media::Progress::default());
@@ -229,15 +236,9 @@ impl App {
                             match std::thread::Builder::new()
                                 .name("time-lapse export".into())
                                 .spawn(move || {
-                                    #[cfg(target_os="ios")]
-                                    if photos {
-                                        let _ = tx.send(crate::ipad::photos("mp4", |path| {
-                                            media::publish_lapse(&reel, speed, path, &progress).map(|_| ())
-                                        }));
-                                        return;
-                                    }
-                                    let _ = tx
-                                        .send(media::publish_lapse(&reel, speed, &file, &progress));
+                                    let _ = tx.send(file.write("mp4", |path| {
+                                        media::publish_lapse(&reel, speed, path, &progress)
+                                    }));
                                 }) {
                                 Ok(_) => {
                                     p.last.clear();

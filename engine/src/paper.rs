@@ -2,8 +2,9 @@ use super::*;
 
 // A paper is a conventional shared raster layer, so existing readers, renderers
 // and exporters see the same pixels. Only pristine generated pixels are replaced.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub enum Paper {
+    #[default]
     None,
     Fine,
     Cotton,
@@ -18,6 +19,9 @@ impl Paper {
         Self::Kraft,
         Self::Linen,
     ];
+    pub(crate) fn plain(&self) -> bool {
+        *self == Self::None
+    }
     pub fn name(self) -> &'static str {
         match self {
             Self::None => "No texture",
@@ -28,8 +32,40 @@ impl Paper {
         }
     }
 
+    // Pigment sits first on the raised portions of the same fibers visible
+    // in the sheet. Cache the tooth once, never regenerate it per stamp or pose.
+    pub(super) fn relief(self) -> Option<&'static [f32]> {
+        use std::sync::OnceLock;
+        static MAPS: [OnceLock<Vec<f32>>; 4] = [const { OnceLock::new() }; 4];
+        let (index, scale) = match self {
+            Self::None => return None,
+            Self::Fine => (0, 0.026),
+            Self::Cotton => (1, 0.019),
+            Self::Kraft => (2, 0.022),
+            Self::Linen => (3, 0.016),
+        };
+        Some(MAPS[index].get_or_init(|| {
+            (0..TILE * TILE)
+                .map(|i| {
+                    let (x, y) = (i % TILE, i / TILE);
+                    let (_, delta) = self.fibers(x, y);
+                    // Finer pits interrupt the longer fibers, even inside broad washes.
+                    let speck = noise(hash(i ^ 0x4a82_1983));
+                    let depth = match self {
+                        Self::Fine => 0.33 + speck * 0.105,
+                        Self::Cotton => 0.45 + speck * 0.16,
+                        Self::Kraft => 0.42 + speck * 0.14,
+                        Self::Linen => 0.38 + speck * 0.08,
+                        Self::None => unreachable!(),
+                    };
+                    (depth - delta as f32 * scale).clamp(0.0, 1.0)
+                })
+                .collect()
+        }))
+    }
+
     // Periodic value noise. All cells divide TILE, including the long fibers.
-    pub fn pixel(self, x: u32, y: u32) -> [u8; 4] {
+    fn fibers(self, x: u32, y: u32) -> ([i32; 3], i32) {
         fn noise(x: u32, y: u32, w: u32, h: u32) -> i32 {
             let sample = |i: u32, j: u32| {
                 let mut n = ((i % (TILE / w)) + 4099 * (j % (TILE / h)) + w * 191 + h * 313)
@@ -45,8 +81,8 @@ impl Paper {
         }
         let grain = noise(x, y, 1, 1);
         let fiber = noise(x, y, 8, 2);
-        let (base, delta) = match self {
-            Self::None => return [0; 4],
+        match self {
+            Self::None => ([0; 3], 0),
             Self::Fine => ([237, 234, 224], grain / 10 + fiber / 14),
             Self::Cotton => (
                 [228, 224, 211],
@@ -63,7 +99,13 @@ impl Paper {
                     rib[x as usize % 4] + rib[y as usize % 4] + grain / 13 + fiber / 16,
                 )
             }
-        };
+        }
+    }
+    pub fn pixel(self, x: u32, y: u32) -> [u8; 4] {
+        if self.plain() {
+            return [0; 4];
+        }
+        let (base, delta) = self.fibers(x, y);
         let [r, g, b] = base.map(|v| (v + delta).clamp(0, 255) as u8);
         [r, g, b, 255]
     }
@@ -94,9 +136,21 @@ impl Document {
     pub fn paper(&self) -> Paper {
         self.paper_layer().map_or(Paper::None, |(_, p)| p)
     }
+    pub fn paper_visible(&self) -> bool {
+        self.paper_layer()
+            .is_none_or(|(i, _)| self.layers[i].visible)
+    }
     pub fn set_paper(&mut self, paper: Paper) -> Result<(), String> {
+        self.set_surface(paper, true)
+    }
+    pub fn set_surface(&mut self, paper: Paper, visible: bool) -> Result<(), String> {
         let current = self.paper_layer();
-        if self.paper() == paper && current.is_none_or(|(i, _)| self.layers[i].visible) {
+        if self.paper() == paper {
+            if let Some((i, _)) = current
+                && self.layers[i].visible != visible
+            {
+                return self.visibility(self.layers[i].id, visible);
+            }
             return Ok(());
         }
         let mut stage = self.snapshot();
@@ -149,7 +203,7 @@ impl Document {
         };
         let l = &mut stage.layers[index];
         l.name = paper.title();
-        l.visible = true;
+        l.visible = visible;
         l.tiles.clear();
         let placeholder = l.clone();
         let tile = paper.tile();

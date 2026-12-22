@@ -10,6 +10,8 @@ const FILE_GROUPS: &[&[(&str, &str)]] = &[
         ("save", "Save"), ("as", "Save as…"),
         #[cfg(target_os="ios")]
         ("photos", "Save to Photos"),
+        #[cfg(not(target_os="ios"))]
+        ("pictures", "Save to Pictures"),
         ("paper", "Canvas texture…"),
     ],
     &[

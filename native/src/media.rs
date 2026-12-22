@@ -217,12 +217,20 @@ impl Options {
             }
         }
         Some(Self {
+            kind,
+            alpha,
+            ..Self::still(d, dpi)
+        })
+    }
+    /// Current-frame PNG requires no inspection of other frames or motion poses.
+    pub fn still(d: &Document, dpi: Option<f32>) -> Self {
+        Self {
             space: d.working_space,
             intent: 0,
-            kind,
+            kind: Kind::Png,
             width: d.width,
             quality: 90,
-            alpha,
+            alpha: true,
             bg: [255; 3],
             fps: 0,
             cycles: 1,
@@ -232,7 +240,7 @@ impl Options {
             pose: 0,
             wiggle: true,
             dpi: dpi.unwrap_or(96.).clamp(1., 65535.) as u16,
-        })
+        }
     }
     pub fn new(d: &Document, dpi: Option<f32>) -> Self {
         Self::inspect(d, dpi, || false).unwrap()

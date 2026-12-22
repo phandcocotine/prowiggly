@@ -2,15 +2,13 @@
 
 Development build for iOS and iPadOS 16 or later. This target uses the same Rust document, brush, animation, time-lapse and editing code as the Windows preview. The Apple app uses UIKit for Files, text rasterization and Pencil data, and AVFoundation for H.264 export.
 
-## Test on your iPhone from Windows
+## Install on iPhone or iPad
 
-Use the **ProWiggly-iOS-unsigned** artifact from a successful private Apple workflow. Extract the outer GitHub ZIP once and keep the IPA intact. The IPA is an unsigned ARM64 device build. It needs a personal development signature before iOS can launch it.
-
-One option is [Sideloadly for Windows](https://sideloadly.io/), a third-party signing tool. Check its Windows requirements first. Connect and unlock your iPhone, trust the computer, select your device in Sideloadly, drop in the IPA and use the Apple ID signing option. Keep credentials local. Never post signing credentials in issues or chat. Enable Developer Mode under Settings → Privacy & Security and trust the developer under General → VPN & Device Management if prompted. Free provisioning expires after seven days. Refresh before expiry and back up documents before reinstalling.
+Download the universal unsigned IPA from [Releases](https://github.com/phandcocotine/prowiggly/releases/latest) and follow the [installation guide](../README.md#iphone-and-ipad). For CI artifacts, extract the outer GitHub ZIP once and leave the IPA intact.
 
 In portrait, use the top bar to save, undo, redo or show layers and the timeline. Drag the two tracks above the brush bar to change size and opacity. Tap the wave in the brush bar to switch on wiggle. In landscape, tap the brush size for detailed controls.
 
-Use the W menu → **Canvas texture** to choose fine paper, watercolor, kraft or linen. The texture sits on a locked shared background beneath the paint. **No texture** removes it and restores transparent areas. Undo and redo also work.
+Use the W menu → **Canvas texture** to choose fine paper, watercolor, kraft or linen. Paper affects how much pigment new marks leave behind. Turn off **Show paper background** to keep the grain on transparent artwork. **No texture** makes new strokes smooth. Undo and redo also work.
 
 Use **Save to Photos** in the W menu for a PNG of the current frame. Grant add-only access when prompted. **Export artwork** also offers Photos for PNG, JPEG, GIF and MP4, and **Time-lapse** can save a replay directly to Photos. Save a PWG in Files to keep your layers editable.
 
@@ -41,4 +39,4 @@ Save writes a PWG project under **Files → On My iPhone (or On My iPad) → Pro
 
 Time-lapse is local to this installation. Export the video before moving artwork. Recordings can include earlier, subsequently erased edits. Pause or clear them from the document menu.
 
-The Apple workflow tests an iPhone by default. Choose the tablet option when running it manually to test iPad. It runs on the private `ipad` branch. It does not sign or distribute an App Store or TestFlight build.
+The Apple workflow tests an iPhone by default. Choose the tablet option when running it manually to test iPad. It runs on pushes to `main` and `ipad`. It does not sign or distribute an App Store or TestFlight build.

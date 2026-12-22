@@ -1,5 +1,38 @@
 use crate::media::{self, Kind as Format};
 use std::sync::{Arc, atomic::Ordering};
+enum ExportTarget {
+    File(PathBuf),
+    #[cfg(target_os = "ios")]
+    Photos,
+}
+impl ExportTarget {
+    fn gallery(_name: &str, _ext: &str) -> Result<Self, String> {
+        #[cfg(target_os = "ios")]
+        {
+            Ok(Self::Photos)
+        }
+        #[cfg(not(target_os = "ios"))]
+        {
+            desktop::picture_path(_name, _ext).map(Self::File)
+        }
+    }
+    fn write(
+        self,
+        _ext: &str,
+        encode: impl FnOnce(&Path) -> Result<String, String>,
+    ) -> Result<String, String> {
+        match self {
+            Self::File(path) => encode(&path),
+            #[cfg(target_os = "ios")]
+            Self::Photos => crate::ipad::photos(_ext, |path| encode(path).map(|_| ())),
+        }
+    }
+}
+const GALLERY_ACTION: &str = if cfg!(target_os = "ios") {
+    "Save to Photos"
+} else {
+    "Save to Pictures"
+};
 struct ExportTask {
     state: Arc<media::Progress>,
     result: std::sync::mpsc::Receiver<Result<String, String>>,
@@ -23,31 +56,60 @@ struct Publication {
     recommend: Option<Format>,
     last: String,
 }
-impl App {
-    #[cfg(target_os="ios")]
-    fn quick_photo(&mut self, ctx: &Context) {
-        if self.ws.publish.job.is_some() {
-            self.status = "Another export is in progress".into();
-            return;
+impl Publication {
+    fn start(
+        &mut self,
+        doc: &Document,
+        options: media::Options,
+        target: ExportTarget,
+        ctx: &Context,
+    ) -> Result<(), String> {
+        if self.job.is_some() {
+            return Err("Another export is in progress".into());
         }
-        self.finish_pending();
-        let doc = self.doc.snapshot();
-        let sample = prowiggly_engine::FrameSample {
-            authored: self.shown_frame, motion: self.frame, wiggle: self.export_wiggle, rest: false,
-        };
+        let total = options.plan(doc)?.frames;
+        let snap = doc.snapshot();
+        let state = Arc::new(media::Progress::default());
+        let progress = state.clone();
         let (tx, result) = std::sync::mpsc::channel();
-        match std::thread::Builder::new().name("Save to Photos".into()).spawn(move || {
-            let _ = tx.send(crate::ipad::photos("png", |path| {
-                crate::files::publish_png(path, &doc, sample, || Ok(()))
-            }));
-        }) {
-            Ok(_) => {
-                self.ws.publish.job = Some(ExportTask { state: Default::default(), result, total: 1 });
-                self.status = "Saving to Photos…".into();
-                ctx.request_repaint();
+        std::thread::Builder::new()
+            .name("artwork export".into())
+            .spawn(move || {
+                let _ = tx.send(target.write(options.kind.ext(), |path| {
+                    media::publish(&snap, &options, path, &progress)
+                }));
+            })
+            .map_err(|e| e.to_string())?;
+        self.job = Some(ExportTask {
+            state,
+            result,
+            total,
+        });
+        self.last.clear();
+        self.playing = false;
+        ctx.request_repaint();
+        Ok(())
+    }
+}
+impl App {
+    fn quick_picture(&mut self, ctx: &Context) {
+        self.finish_pending();
+        let mut opt = media::Options::still(&self.doc, self.notes.data.resolution());
+        opt.first = self.shown_frame.min(self.doc.authored_count() - 1);
+        opt.last = opt.first;
+        opt.pose = self.frame.min(self.doc.frames - 1);
+        opt.wiggle = self.export_wiggle;
+        self.status = match ExportTarget::gallery(&self.artwork_name(), "png")
+            .and_then(|file| self.ws.publish.start(&self.doc, opt, file, ctx))
+        {
+            Ok(()) => if cfg!(target_os = "ios") {
+                "Saving to Photos…"
+            } else {
+                "Saving to Pictures…"
             }
-            Err(e) => self.status = e.to_string(),
-        }
+            .into(),
+            Err(e) => e,
+        };
     }
     pub(super) fn open_publish(&mut self) {
         self.ws.show_sheet(SheetUi::Publish);
@@ -87,8 +149,6 @@ impl App {
             .with_extension(o.kind.ext())
             .to_string_lossy()
             .into_owned();
-        #[cfg(target_os="ios")]
-        { p.dest=crate::ipad::destination(&p.dest,o.kind.ext()).to_string_lossy().into_owned(); }
         p.opt = Some(o);
         p.preview = None;
         p.proof = None;
@@ -149,6 +209,7 @@ impl App {
             return;
         }
         let c = self.ws.colors;
+        let title = self.artwork_name();
         let d = &self.doc;
         let p = &mut self.ws.publish;
         let Some(mut o) = p.opt.clone() else {
@@ -496,14 +557,28 @@ impl App {
                     ui.colored_label(c.accent, e);
                 }
                 ui.horizontal_wrapped(|ui| {
-                    #[cfg(target_os="ios")]
-                    let photos = matches!(o.kind, Format::Png | Format::Jpeg | Format::Mp4 | Format::Gif)
-                        && ui.add_enabled(plan.is_ok(), Button::new("Save to Photos").min_size(vec2(125., 36.))).clicked();
-                    #[cfg(not(target_os="ios"))]
-                    let photos = false;
-                    #[cfg(not(target_os="ios"))]
-                    field(ui, &mut p.dest, "New local destination", (w - 254.).max(80.), false);
-                    #[cfg(not(target_os="ios"))]
+                    let supports_gallery = !cfg!(target_os = "ios")
+                        || matches!(
+                            o.kind,
+                            Format::Png | Format::Jpeg | Format::Gif | Format::Mp4
+                        );
+                    let pictures = supports_gallery
+                        && ui
+                            .add_enabled(
+                                plan.is_ok(),
+                                Button::new(GALLERY_ACTION).min_size(vec2(128., 36.)),
+                            )
+                            .on_hover_text(GALLERY_ACTION)
+                            .clicked();
+                    #[cfg(not(target_os = "ios"))]
+                    field(
+                        ui,
+                        &mut p.dest,
+                        "New local destination",
+                        (w - 394.).max(120.),
+                        false,
+                    );
+                    #[cfg(not(target_os = "ios"))]
                     if ui.button("Browse…").clicked() {
                         let name = Path::new(&p.dest)
                             .file_name()
@@ -524,51 +599,37 @@ impl App {
                             Err(e) => p.last = e,
                         }
                     }
-                    if photos || ui
-                        .add_enabled(
-                            plan.is_ok(),
-                            Button::new(
-                                egui::RichText::new(if cfg!(target_os="ios") { "Save to Files".into() } else { format!("Export {}", o.kind.label()) })
+                    if pictures
+                        || ui
+                            .add_enabled(
+                                plan.is_ok(),
+                                Button::new(
+                                    egui::RichText::new(if cfg!(target_os = "ios") {
+                                        "Save to Files".to_string()
+                                    } else {
+                                        format!("Export {}", o.kind.label())
+                                    })
                                     .font(semi(14.))
                                     .color(c.bar),
+                                )
+                                .fill(c.accent)
+                                .min_size(vec2(125., 36.)),
                             )
-                            .fill(c.accent)
-                            .min_size(vec2(125., 36.)),
-                        )
-                        .clicked()
+                            .clicked()
                     {
-                        let snap = d.snapshot();
-                        #[cfg(target_os="ios")]
-                        let file = crate::ipad::destination(&self.path, o.kind.ext());
-                        #[cfg(not(target_os="ios"))]
-                        let file = PathBuf::from(&p.dest);
-                        let opt = o.clone();
-                        let state = Arc::new(media::Progress::default());
-                        let progress = state.clone();
-                        let (tx, rx) = std::sync::mpsc::channel();
-                        match std::thread::Builder::new()
-                            .name("artwork export".into())
-                            .spawn(move || {
-                                #[cfg(target_os="ios")]
-                                if photos {
-                                    let _ = tx.send(crate::ipad::photos(opt.kind.ext(), |path| {
-                                        media::publish(&snap, &opt, path, &progress).map(|_| ())
-                                    }));
-                                    return;
-                                }
-                                let _ = tx.send(media::publish(&snap, &opt, &file, &progress));
-                            }) {
-                            Ok(_) => {
-                                p.job = Some(ExportTask {
-                                    state,
-                                    result: rx,
-                                    total: plan.unwrap().frames,
-                                });
-                                p.last.clear();
-                                p.playing = false;
-                                ui.ctx().request_repaint()
-                            }
-                            Err(e) => p.last = e.to_string(),
+                        let target = if pictures {
+                            ExportTarget::gallery(&title, o.kind.ext())
+                        } else {
+                            #[cfg(target_os = "ios")]
+                            let path = crate::ipad::destination(&self.path, o.kind.ext());
+                            #[cfg(not(target_os = "ios"))]
+                            let path = PathBuf::from(&p.dest);
+                            Ok(ExportTarget::File(path))
+                        };
+                        if let Err(e) =
+                            target.and_then(|file| p.start(d, o.clone(), file, ui.ctx()))
+                        {
+                            p.last = e;
                         }
                     }
                 });

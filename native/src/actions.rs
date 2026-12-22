@@ -1421,6 +1421,18 @@ const ACTIONS: &[Cmd] = &[
         keys: &[],
         icon: 9,
     },
+    #[cfg(not(target_os="ios"))]
+    Cmd {
+        id: "pictures",
+        title: "Save to Pictures",
+        group: "Document",
+        detail: "Export the current frame as PNG to Pictures → ProWiggly",
+        aliases: "gallery export photo album camera roll",
+        scope: "all",
+        mode: "press",
+        keys: &[],
+        icon: 9,
+    },
     Cmd {
         id: "export",
         title: "Export artwork",
@@ -2655,7 +2667,9 @@ impl App {
                 self.ws.show_sheet(SheetUi::Paper);
             }
             #[cfg(target_os="ios")]
-            "photos" => self.quick_photo(ctx),
+            "photos" => self.quick_picture(ctx),
+            #[cfg(not(target_os="ios"))]
+            "pictures" => self.quick_picture(ctx),
             "export" => self.open_publish(),
             "rename" | "copylayer" | "dellayer" | "layerup" | "layerdown" | "solo" | "lock"
             | "alpha" | "clip" | "mask" | "dropmask" | "group" | "ungroup" | "merge" | "import"

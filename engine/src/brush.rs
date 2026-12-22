@@ -216,6 +216,8 @@ pub struct Stamp {
     rotation: (f32, f32),
     grain_rotation: (f32, f32),
     opacity: f32,
+    paper: Paper,
+    contact: f32,
     settled: bool,
 }
 
@@ -263,16 +265,30 @@ fn tint(rgb: [f32; 3], r: &Recipe, k: u32) -> [f32; 3] {
         linear(val * (1. - sat * t.min(4. - t).clamp(0., 1.)))
     })
 }
-pub fn stamps(samples: &[Sample], b: Brush, r: Arc<Recipe>, seed: u32, erase: bool) -> Vec<Dab> {
-    build_marks(samples, b, r, seed, erase, false)
+// Legacy round brushes need stamp coverage only when the canvas has tooth.
+pub(super) fn surface_tip(b: Brush) -> Arc<Recipe> {
+    static TIPS: [std::sync::OnceLock<Arc<Recipe>>; 2] = [const { std::sync::OnceLock::new() }; 2];
+    TIPS[b.dry as usize]
+        .get_or_init(|| {
+            Arc::new(Recipe {
+                depth: if b.dry { 0.78 } else { 0. },
+                alpha_pressure: 0.45,
+                ..Default::default()
+            })
+        })
+        .clone()
 }
-fn build_marks(
+pub fn stamps(samples: &[Sample], b: Brush, r: Arc<Recipe>, seed: u32, erase: bool) -> Vec<Dab> {
+    build_marks(samples, b, r, seed, erase, false, Paper::None)
+}
+pub(super) fn build_marks(
     samples: &[Sample],
     b: Brush,
     r: Arc<Recipe>,
     seed: u32,
     erase: bool,
     preview: bool,
+    paper: Paper,
 ) -> Vec<Dab> {
     if !valid_trace(samples) || !b.valid() || !r.renderable() {
         return vec![];
@@ -349,6 +365,14 @@ fn build_marks(
                     rotation: angle.sin_cos(),
                     grain_rotation: r.grain_angle.to_radians().sin_cos(),
                     opacity: b.opacity,
+                    paper: if erase { Paper::None } else { paper },
+                    // Low loads and dry tips ride the peaks. Firmer, slower
+                    // strokes seat more pigment without steering the cursor.
+                    contact: 0.36 + 0.51 * force
+                        - 0.10 * speed
+                        - 0.10 * r.depth
+                        - 0.10 * (1. - r.flow)
+                        - if b.dry { 0.06 } else { 0. },
                     settled,
                 }),
             })
@@ -437,6 +461,7 @@ fn accumulate(
 ) -> Result<(), String> {
     for d in marks {
         let st = d.stamp.as_ref().ok_or("Mixed stroke recipes")?;
+        let relief = st.paper.relief();
         let bound = d.radius * if st.recipe.square { 1.415 } else { 1. } + 1.;
         let (x0, y0) = (
             (d.x - bound).floor().max(0.) as u32,
@@ -470,10 +495,23 @@ fn accumulate(
                             continue;
                         }
                         let i = (((y % TILE) * TILE + x % TILE) * 4) as usize;
+                        // At the rim there is less contact, breaking up the
+                        // silhouette. A new stroke can glaze over these gaps.
+                        let (a, limit) = if let Some(map) = relief {
+                            let reach = st.contact - (1. - a) * 0.18;
+                            let t = ((reach - map[i / 4]) * 2.5 + 0.5).clamp(0., 1.);
+                            let limit = 0.035 + 0.965 * t * t * (3. - 2. * t);
+                            (a * limit, limit)
+                        } else {
+                            (a, 1.)
+                        };
                         let p = &mut data[i..i + 4];
                         let prev = p[3] as f32 / 255.;
                         let union = a + (1. - a) * prev;
-                        let cover = prev.max(a) + (union - prev.max(a)) * st.recipe.buildup;
+                        // Overlapping impressions in one pass must not flood
+                        // the valleys or remove pigment already laid down.
+                        let cover = (prev.max(a) + (union - prev.max(a)) * st.recipe.buildup)
+                            .min(limit.max(prev));
                         for j in 0..3 {
                             p[j] = quant(
                                 (d.color[j] * a + (1. - a) * p[j] as f32 / 255.) * cover / union,
@@ -618,6 +656,7 @@ impl Document {
                 return Err("Choose either wiggle or Line Boil".into());
             }
         }
+        let paper = if erase { Paper::None } else { self.paper() };
         let slot = self.edit_slot(i);
         let target = &self.slot_layers(slot)[i];
         let atop = target.style.alpha;
@@ -630,6 +669,7 @@ impl Document {
             return self.retain_stroke(
                 i,
                 Stroke {
+                    paper,
                     recipe: Some(recipe),
                     atop,
                     id: self.next_id,
@@ -650,7 +690,7 @@ impl Document {
                 .map(|l| l.tiles.len() + l.mask.len())
                 .sum::<usize>()
             + target.tiles.len();
-        let marks = stamps(&samples, brush, recipe, seed, erase);
+        let marks = build_marks(&samples, brush, recipe, seed, erase, false, paper);
         stamp_mode(
             &mut layers[i].tiles,
             &marks,
@@ -673,7 +713,20 @@ impl Document {
         variation: Option<BrushVariation>,
         sample: FrameSample,
     ) -> Vec<Dab> {
-        let mut d = build_marks(samples, brush, recipe, seed, erase, variation.is_some());
+        let paper = if self.mask_target.is_some() || erase {
+            Paper::None
+        } else {
+            self.paper()
+        };
+        let mut d = build_marks(
+            samples,
+            brush,
+            recipe,
+            seed,
+            erase,
+            variation.is_some(),
+            paper,
+        );
         if let Some(v) = variation.filter(|_| sample.wiggle && !sample.rest) {
             v.apply(
                 &mut d,
@@ -786,6 +839,8 @@ fn equal_stamp(a: &Dab, b: &Dab) -> bool {
         && x.base == y.base
         && x.rotation == y.rotation
         && x.opacity == y.opacity
+        && x.paper == y.paper
+        && (x.paper.plain() || x.contact == y.contact)
 }
 impl PoseCache {
     fn overlay(

@@ -3,10 +3,25 @@ impl App {
         use prowiggly_engine::Paper;
         let selected = self.doc.paper();
         let colors = self.ws.colors;
+        let mut visible = self.doc.paper_visible();
         egui::ScrollArea::vertical()
             .max_height(ui.available_height())
             .show(ui, |ui| {
-                ui.weak("Shared across frames. Adds a background to transparent areas.");
+                ui.weak(
+                    "Light strokes catch the grain. Press harder or paint another pass to fill it.",
+                );
+                let key = egui::Id::unique("paper backing");
+                if selected == Paper::None {
+                    visible = ui.ctx().data(|d| d.get_temp(key)).unwrap_or(true);
+                }
+                if ui.checkbox(&mut visible, "Show paper background").changed() {
+                    ui.ctx().data_mut(|d| d.insert_temp(key, visible));
+                    if selected != Paper::None {
+                        let result = self.doc.set_surface(selected, visible);
+                        self.apply(result, "Paper background updated");
+                    }
+                }
+                ui.weak("Grain affects new marks, even with the background hidden.");
                 ui.add_space(4.);
                 for paper in Paper::ALL {
                     let active = paper == selected;
@@ -34,16 +49,32 @@ impl App {
                         let key = egui::Id::unique("paper swatch").with(paper.name());
                         let cached = ui.ctx().data(|d| d.get_temp::<egui::TextureHandle>(key));
                         let tex = cached.unwrap_or_else(|| {
-                            let pixels = (0..72 * 32)
-                                .map(|n| {
-                                    let [r, g, b, _] = paper.pixel(n % 72, n / 72);
-                                    rgb([r, g, b].map(|v| {
-                                        (prowiggly_engine::srgb(v as f32 / 255.) * 255.).round()
-                                            as u8
-                                    }))
+                            let mut doc = Document::new(72, 32);
+                            doc.set_paper(paper).expect("small proof canvas");
+                            let ink = prowiggly_engine::Brush {
+                                radius: 10.,
+                                spacing: 1.,
+                                opacity: 1.,
+                                color: [0.12, 0.19, 0.23],
+                                dry: false,
+                            };
+                            let path = (0..=32)
+                                .map(|i| {
+                                    let t = i as f32 / 32.;
+                                    prowiggly_engine::Sample {
+                                        x: 5. + 58. * t,
+                                        y: 20. - 8. * t,
+                                        pressure: 0.25 + 0.65 * t,
+                                        time: i * 3,
+                                    }
                                 })
-                                .collect::<Vec<_>>();
-                            let image = egui::ColorImage::new([72, 32], pixels);
+                                .collect();
+                            doc.paint_recipe(1, path, ink, Default::default(), 1, false, None, 0.)
+                                .expect("proof brush");
+                            let image = egui::ColorImage::from_rgba_unmultiplied(
+                                [72, 32],
+                                &doc.render(0, true),
+                            );
                             let tex = ui.ctx().load_texture(
                                 paper.name(),
                                 image,
@@ -75,7 +106,7 @@ impl App {
                     }
                     focus_ring(ui, &response, colors);
                     if response.clicked() {
-                        match self.doc.set_paper(paper) {
+                        match self.doc.set_surface(paper, visible) {
                             Ok(()) => {
                                 if !self.doc.layers.iter().any(|l| l.id == self.layer) {
                                     if let Some(layer) = self.doc.layers.iter().find(|l| !l.shared)
